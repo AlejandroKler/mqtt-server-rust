@@ -1,6 +1,6 @@
 use std::io::{Write};
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug)]
 pub struct Connack {
     pub session_present: bool,
     pub code: ConnectReturnCode,
@@ -25,31 +25,18 @@ impl Connack {
 
 pub enum ConnectReturnCode {
     Accepted,
-    RefusedProtocolVersion,
-    RefusedIdentifierRejected,
-    ServerUnavailable,
-    BadUsernamePassword,
     NotAuthorized,
 }
 impl ConnectReturnCode {
     fn to_u8(&self) -> u8 {
         match *self {
             ConnectReturnCode::Accepted => 0,
-            ConnectReturnCode::RefusedProtocolVersion => 1,
-            ConnectReturnCode::RefusedIdentifierRejected => 2,
-            ConnectReturnCode::ServerUnavailable => 3,
-            ConnectReturnCode::BadUsernamePassword => 4,
-            ConnectReturnCode::NotAuthorized => 5,
+            _ => {}
         }
     }
     pub(crate) fn from_u8(byte: u8) -> Result<ConnectReturnCode, E> {
         match byte {
             0 => Ok(ConnectReturnCode::Accepted),
-            1 => Ok(ConnectReturnCode::RefusedProtocolVersion),
-            2 => Ok(ConnectReturnCode::RefusedIdentifierRejected),
-            3 => Ok(ConnectReturnCode::ServerUnavailable),
-            4 => Ok(ConnectReturnCode::BadUsernamePassword),
-            5 => Ok(ConnectReturnCode::NotAuthorized),
             n => Err("Error"),
         }
     }

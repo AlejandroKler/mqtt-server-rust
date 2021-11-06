@@ -1,5 +1,5 @@
 use std::io::{Read, Write};
-use structs::utils::read_string_from_stream;
+use crate::utils::read_string_from_stream;
 
 #[derive(Debug)]
 pub struct Subscribe<> {
@@ -15,7 +15,7 @@ pub struct SubscribeTopic {
 impl Subscribe {
     pub fn write_to(&self, stream: &mut dyn Write) -> std::io::Result<()> {
         for subscribe_topic in &self.payload {
-            subscribe_topic.write_to(stream);
+            subscribe_topic.write_to(stream).expect("Error al leer el protocolo");
         }
         Ok(())
     }
@@ -67,7 +67,7 @@ pub struct Suback {
 impl Suback {
     pub fn write_to(&self, stream: &mut dyn Write) -> std::io::Result<()> {
         for codes in &self.code {
-            stream.write(&codes.to_be_bytes());
+            stream.write(&codes.to_be_bytes()).expect("Error al leer el protocolo");
             return Ok(());
         }
         Ok(())

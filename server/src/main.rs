@@ -1,12 +1,10 @@
-mod connect;
 mod pingreq;
-mod subscribe;
 
 use std::io::Read;
 use std::net::{TcpListener, TcpStream};
-use crate::connect::Connect;
+use structs::subscribe::Subscribe;
+use structs::connect::Connect;
 use crate::pingreq::Pingreq;
-use crate::subscribe::Subscribe;
 
 fn main() -> Result<(), ()> {
     let address = "0.0.0.0:5000".to_owned();

@@ -1,100 +1,58 @@
 use std::io::{Read};
-use crate::utils::read_str;
 
 #[derive(Debug)]
-pub struct Connect<'a> {
-    pub keep_alive: u16,
-    pub client_id: &'a str,
+pub struct Connect<> {
+    pub protocol: String,
+    pub username: Option<String>,
+    pub password: Option<String>,
+    pub will_retain: bool,
+    pub qos: u8,
+    pub will_flag: bool,
     pub clean_session: bool,
-    pub last_will: Option<LastWill<'a>>,
-    pub username: Option<&'a str>,
-    pub password: Option<&'a [u8]>,
-}
-
-#[derive(Debug)]
-pub enum QoS {
-    AtMostOnce,
-    AtLeastOnce
-}
-
-#[derive(Debug, PartialEq)]
-impl QoS {
-    pub fn to_u8(&self) -> u8 {
-        match *self {
-            QoS::AtMostOnce => 0,
-            QoS::AtLeastOnce => 1,
-        }
-    }
-
-    pub(crate) fn from_u8(byte: u8) -> Result<QoS, Err> {
-        match byte {
-            0 => Ok(QoS::AtMostOnce),
-            1 => Ok(QoS::AtLeastOnce),
-            n => Err("Error in QoS"),
-        }
-    }
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct LastWill<'a> {
-    pub topic: &'a str,
-    pub message: &'a u8,
-    pub qos: QoS,
-    pub retain: bool,
 }
 
 impl Connect {
-    pub fn read_from(stream: &mut dyn Read, buf: &mut [u8]) -> Result<Self, Err> {
-        let mut byte_buffer = [0u8; 4];
+    pub fn read_from(stream: &mut dyn Read) -> std::io::Result<Connect> {
 
-        // 1 byte
-        stream.read_exact(&mut byte_buffer);
-        let connect_flags = u8::from_be_bytes(byte_buffer);
+        let mut buffer = [0u8];
+        stream.read_exact(&mut buffer)?;
+        stream.read_exact(&mut buffer)?;
 
-        // 2 bytes
-        stream.read_exact(&mut byte_buffer);
-        let keep_alive = u16::from_be_bytes(byte_buffer);
+        let mut protocol_buf = vec![0; 4 as usize];
+        stream.read_exact(&mut protocol_buf)?;
+        let protocol_str = std::str::from_utf8(&protocol_buf).expect("Error al leer el protocolo");
+        let protocol = protocol_str.to_owned();
 
-        let client_id = read_str(buf, stream)?;
+        stream.read_exact(&mut buffer)?;
+        let level = u8::from_be_bytes(buffer);
+        if level != 4 {
+            // TODO close connection
+        }
 
-        let last_will = if connect_flags & 0b100 != 0 {
-            let will_topic = read_str(stream, buf)?;
-            stream.read_exact(buf)?;
-            let will_message = u8::from_be_bytes(byte_buffer);
-            let will_qod = QoS::from_u8((connect_flags & 0b11000) >> 3)?;
-            Some(LastWill {
-                topic: will_topic,
-                message: *will_message,
-                qos: will_qod,
-                retain: (connect_flags & 0b00100000) != 0,
-            })
-        } else {
-            None
-        };
+        let mut buffer = [0u8];
+        stream.read_exact(&mut buffer)?;
+        let byte8 = u8::from_be_bytes(buffer);
 
-        let username = if connect_flags & 0b10000000 != 0 {
-            Some(read_str(buf, stream)?)
-        } else {
-            None
-        };
+        let clean_session =  byte8 & (1 << 1) != 0;
+        let will_flag =  byte8 & (1 << 2) != 0;
+        let will_retain =  byte8 & (1 << 5) != 0;
+        let password_flag =  byte8 & (1 << 6) != 0;
+        let username_flag =  byte8 & (1 << 7) != 0;
 
-        let password = if connect_flags & 0b01000000 != 0 {
-            stream.read_exact(buf)?;
-            let will_message = u8::from_be_bytes(byte_buffer);
-            Some(read_bytes(buf, stream)?)
-        } else {
-            None
-        };
+        let username = if username_flag { Some("con user".to_owned()) } else { None };
+        let password = if password_flag { Some("con pass".to_owned()) } else { None };
 
-        let clean_session = (connect_flags & 0b10) != 0;
+        let qos: u8 = (byte8 << 3) >> 6;
 
-        Ok(Connect {
-            keep_alive,
-            client_id,
+        let connect = Connect{
+            protocol,
             username,
             password,
-            last_will,
+            will_retain,
+            qos,
+            will_flag,
             clean_session,
-        })
+        };
+        Ok(connect)
     }
 }

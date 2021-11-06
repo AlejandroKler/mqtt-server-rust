@@ -1,55 +1,52 @@
 use std::io::{Write};
 
+#[derive(Debug)]
+pub struct Connect<> {
+    pub protocol: String,
+    pub username: Option<String>,
+    pub password: Option<String>,
+    pub will_retain: bool,
+    pub qos: u8,
+    pub will_flag: bool,
+    pub clean_session: bool,
+}
+
 impl Connect {
     pub fn write_to(&self, stream: &mut dyn Write) -> std::io::Result<()> {
-        let header: u8 = 0b00010000;
-        let mut length: usize = 6 + 1 + 1;
-        let mut connect_flags: u8 = 0b00000000;
+
+        let byte0 = (0 as u8).to_be_bytes(); // Length MSB (0)
+        let byte1 = (4 as u8).to_be_bytes(); // Length LSB (4)
+
+        stream.write(&byte0)?;
+        stream.write(&byte1)?;
+
+        stream.write(&self.protocol.as_bytes())?;
+
+        let byte7 = (4 as u8).to_be_bytes(); // level
+        stream.write(&byte7)?;
+
+        let mut byte8 :u8 = 0;
+        if self.username.is_some() {
+            byte8 = byte8 | (128 as u8);
+        }
+        if self.password.is_some() {
+            byte8 = byte8 | (64 as u8);
+        }
+        if self.will_retain {
+            byte8 = byte8 | (32 as u8);
+        }
+        byte8 = byte8 | (&self.qos << 3);
+        if self.will_flag {
+            byte8 = byte8 | (4 as u8);
+        }
         if self.clean_session {
-            connect_flags |= 0b10;
-        };
-        length += 2 + self.client_id.len();
-        length += 2; // keep alive
-        if let Some(username) = *self.username {
-            connect_flags |= 0b10000000;
-            length += username.len();
-            length += 2;
-        };
-        if let Some(password) = self.password {
-            connect_flags |= 0b01000000;
-            length += password.len();
-            length += 2;
-        };
-        if let Some(last_will) = &self.last_will {
-            connect_flags |= 0b00000100;
-            connect_flags |= last_will.qos.to_u8() << 3;
-            if last_will.retain {
-                connect_flags |= 0b00100000;
-            };
-            length += last_will.message.len();
-            length += last_will.topic.len();
-            length += 4;
-        };
+            byte8 = byte8 | (2 as u8);
+        }
+        stream.write(&[byte8])?;
 
-        stream.write(*header);
-
-        stream.write(*connect_flags);
-        stream.write(*self.keep_alive);
-
-        stream.write(*self.client_id);
-
-        if let Some(last_will) = &self.last_will {
-            stream.write(*last_will.topic);
-            stream.write(*last_will.message);
-        };
-
-        if let Some(username) = *self.username {
-            stream.write(*username);
-        };
-        if let Some(password) = self.password {
-            stream.write(*self.password);
-        };
-
-        Ok(write_len)
+        /*let size_be = (self.protocol.len() as u32).to_be_bytes();
+        stream.write(&size_be)?;
+        stream.write(&self.protocol.as_bytes())?;*/
+        Ok(())
     }
 }

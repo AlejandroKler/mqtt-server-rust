@@ -1,9 +1,9 @@
-mod connect;
 mod pingreq;
 
 use std::io::Read;
 use std::net::{TcpListener, TcpStream};
-use crate::connect::Connect;
+use structs::subscribe::Subscribe;
+use structs::connect::Connect;
 use crate::pingreq::Pingreq;
 
 fn main() -> Result<(), ()> {
@@ -28,6 +28,7 @@ fn handle_client(stream: &mut dyn Read) -> std::io::Result<()> {
 
     match n {
         1 => handle_connect(stream),
+        8 => handle_subscribe(stream),
         12 => handle_pingreq(stream),
         _ => {}
     }
@@ -36,12 +37,17 @@ fn handle_client(stream: &mut dyn Read) -> std::io::Result<()> {
 
 fn handle_connect(stream: &mut dyn Read) {
     let connect = Connect::read_from(stream);
-    println!("Recibió {:?}", connect);
+    println!("Recibió connect {:?}", connect);
 }
 
 fn handle_pingreq(stream: &mut dyn Read) {
     let packet = Pingreq::read_from(stream);
-    println!("Recibió {:?}", packet);
+    println!("Recibió pingreq {:?}", packet);
+}
+
+fn handle_subscribe(stream: &mut dyn Read) {
+    let packet = Subscribe::read_from(stream);
+    println!("Recibió subscribe {:?}", packet);
 }
 
 #[cfg(test)]

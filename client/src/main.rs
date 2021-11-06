@@ -17,7 +17,15 @@ fn client_run(address: &str) -> std::io::Result<()> {
     let byte = (16 as u8).to_be_bytes();
     socket.write(&byte)?;
 
-    let connect = Connect {protocol: "MQTT".to_owned()};
+    let connect = Connect{
+        protocol: "MQTT".to_owned(),
+        username: None,
+        password: Some("asd".to_owned()),
+        will_retain: true,
+        qos: 1,
+        will_flag: false,
+        clean_session: true
+    };
     println!("Enviando: {:?}", connect);
     connect.write_to(&mut socket).unwrap();
     Ok(())

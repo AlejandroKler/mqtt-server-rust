@@ -1,8 +1,10 @@
 mod connect;
+mod pingreq;
 
 use std::io::Read;
 use std::net::{TcpListener, TcpStream};
 use crate::connect::Connect;
+use crate::pingreq::Pingreq;
 
 fn main() -> Result<(), ()> {
     let address = "0.0.0.0:5000".to_owned();
@@ -23,8 +25,10 @@ fn handle_client(stream: &mut dyn Read) -> std::io::Result<()> {
     stream.read_exact(&mut byte_buffer)?;
     let byte = u8::from_be_bytes(byte_buffer);
     let n = byte >> 4;
+
     match n {
         1 => handle_connect(stream),
+        12 => handle_pingreq(stream),
         _ => {}
     }
     Ok(())
@@ -33,6 +37,11 @@ fn handle_client(stream: &mut dyn Read) -> std::io::Result<()> {
 fn handle_connect(stream: &mut dyn Read) {
     let connect = Connect::read_from(stream);
     println!("Recibió {:?}", connect);
+}
+
+fn handle_pingreq(stream: &mut dyn Read) {
+    let packet = Pingreq::read_from(stream);
+    println!("Recibió {:?}", packet);
 }
 
 #[cfg(test)]

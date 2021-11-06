@@ -1,4 +1,5 @@
 use std::io::{Read, Write};
+use structs::utils::read_string_from_stream;
 
 #[derive(Debug)]
 pub struct Subscribe<> {
@@ -27,10 +28,7 @@ impl SubscribeTopic {
         let topic_length = u8::from_be_bytes(buffer);
 
         // Leo nombre del tópico
-        let mut topic_buf = vec![0; topic_length as usize];
-        stream.read_exact(&mut topic_buf)?;
-        let topic_str = std::str::from_utf8(&topic_buf).expect("Error al leer el topico");
-        let topic = topic_str.to_owned();
+        let topic = read_string_from_stream(stream, topic_length);
 
         stream.read_exact(&mut buffer)?;
         let qos = u8::from_be_bytes(buffer);
@@ -41,61 +39,15 @@ impl SubscribeTopic {
 
 
 pub struct Suback {
-    pub code: Vec<SubscribeReturnCodes>
+    pub code: Vec<u8>
 }
 
 impl Suback {
     pub fn write_to(&self, stream: &mut dyn Write) -> std::io::Result<()> {
         for codes in &self.code {
-            codes.write_to(stream)
+            stream.write(&codes.to_be_bytes());
+            return Ok(());
         }
         Ok(())
-    }
-}
-
-#[derive(Debug)]
-pub enum SubscribeReturnCodes {
-    Success(QoS),
-    Failure,
-}
-
-impl SubscribeReturnCodes {
-    pub fn write_to(&self, stream: &mut dyn Write) -> std::io::Result<()> {
-        if code == 0x80 {
-            stream.write(&*SubscribeReturnCodes::Failure.to_u8());
-        } else {
-            stream.write(&*SubscribeReturnCodes::Success(QoS::from_u8(code)?).to_u8())
-        }
-        Ok(())
-    }
-
-    pub fn to_u8(&self) -> u8 {
-        match *self {
-            SubscribeReturnCodes::Failure => 0x80,
-            SubscribeReturnCodes::Success(qos) => qos.to_u8(),
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum QoS {
-    AtMostOnce,
-    AtLeastOnce,
-}
-
-impl QoS {
-    pub fn to_u8(&self) -> u8 {
-        match *self {
-            QoS::AtMostOnce => 0,
-            QoS::AtLeastOnce => 1,
-        }
-    }
-
-    pub fn from_u8(byte: u8) -> std::io::Result<QoS> {
-        match byte {
-            0 => Ok(QoS::AtMostOnce),
-            1 => Ok(QoS::AtLeastOnce),
-            n => Err(Error::InvalidQos(n)),
-        }
     }
 }

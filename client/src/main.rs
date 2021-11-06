@@ -23,7 +23,7 @@ fn client_run(address: &str) -> std::io::Result<()> {
     let protocol = Connect{
         protocol: "MQTT".to_owned(),
         username: None,
-        password: Some("asd".to_owned()),
+        password: Some("Asd".to_owned()),
         will_retain: true,
         qos: 1,
         will_flag: false,

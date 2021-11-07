@@ -15,6 +15,6 @@ pub fn connect() -> Connect {
 
 pub fn subscribe() -> Subscribe {
     let mut payload = Vec::new();
-    payload.push(SubscribeTopic { topic_filter: "a/b".to_string(), qos: 0 });
+    payload.push(SubscribeTopic { topic_filter: "a/b".to_string(), qos: 1 });
     return Subscribe {payload}
 }

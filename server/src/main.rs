@@ -1,7 +1,7 @@
 mod pingreq;
 
 use std::io::Read;
-use std::net::{TcpListener, TcpStream};
+use std::net::{TcpListener};
 use structs::subscribe::Subscribe;
 use structs::connect::Connect;
 use crate::pingreq::Pingreq;
@@ -14,9 +14,14 @@ fn main() -> Result<(), ()> {
 
 fn server_run(address: &str) -> std::io::Result<()> {
     let listener = TcpListener::bind(address)?;
-    let connection = listener.accept()?;
-    let mut client_stream : TcpStream = connection.0;
-    handle_client(&mut client_stream)?;
+    for stream in listener.incoming() {
+        match stream {
+            Ok(mut stream) => {
+                handle_client(&mut stream)?;
+            }
+            Err(error) => eprintln!("Error when tried to use stream. Error = {:?}", error),
+        }
+    }
     Ok(())
 }
 

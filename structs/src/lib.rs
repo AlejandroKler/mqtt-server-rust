@@ -1,5 +1,7 @@
 pub mod connect;
+pub mod unsubscribe;
 pub mod subscribe;
+
 pub mod struct_mother;
 pub mod remaining_length;
 mod utils;

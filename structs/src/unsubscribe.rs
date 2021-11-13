@@ -1,0 +1,52 @@
+use std::io::{Read, Write};
+use crate::utils::read_string_from_stream;
+
+#[derive(Debug)]
+pub struct Unsubscribe<> {
+    pub payload: Vec<UnsubscribeTopic>
+}
+
+#[derive(Debug)]
+pub struct UnsubscribeTopic {
+    pub topic_filter: String,
+}
+
+impl Unsubscribe {
+    pub fn write_to(&self, stream: &mut dyn Write) -> std::io::Result<()> {
+        for unsubscribe_topic in &self.payload {
+            unsubscribe_topic.write_to(stream).expect("Error al leer el protocolo");
+        }
+        Ok(())
+    }
+
+    pub fn read_from(stream: &mut dyn Read) -> std::io::Result<Unsubscribe> {
+        let mut payload: Vec<UnsubscribeTopic> = Vec::new();
+        payload.push(UnsubscribeTopic::read_from(stream).unwrap());
+        Ok(Unsubscribe{payload})
+    }
+}
+
+impl UnsubscribeTopic {
+    pub fn write_to(&self, stream: &mut dyn Write) -> std::io::Result<()> {
+        let msb = (0 as u8).to_be_bytes(); // Length MSB (0)
+        let lsb = (self.topic_filter.as_bytes().len() as u8).to_be_bytes(); // Length LSB (3)
+        stream.write(&msb)?;
+        stream.write(&lsb)?;
+
+        stream.write(&self.topic_filter.as_bytes())?;
+
+        Ok(())
+    }
+
+    pub fn read_from(stream: &mut dyn Read) -> std::io::Result<UnsubscribeTopic> {
+        let mut buffer = [0u8];
+        stream.read_exact(&mut buffer)?;
+        stream.read_exact(&mut buffer)?;
+        let topic_length = u8::from_be_bytes(buffer);
+
+        // Leo nombre del tópico
+        let topic = read_string_from_stream(stream, topic_length);
+
+        Ok(UnsubscribeTopic{ topic_filter: topic})
+    }
+}

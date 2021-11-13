@@ -29,11 +29,11 @@ impl Subscribe {
 
 impl SubscribeTopic {
     pub fn write_to(&self, stream: &mut dyn Write) -> std::io::Result<()> {
-        let byte0 = (0 as u8).to_be_bytes(); // Length MSB (0)
-        let byte1 = (3 as u8).to_be_bytes(); // Length LSB (3)
+        let msb = (0 as u8).to_be_bytes(); // Length MSB (0)
+        let lsb = (self.topic_filter.as_bytes().len() as u8).to_be_bytes(); // Length LSB (3)
 
-        stream.write(&byte0)?;
-        stream.write(&byte1)?;
+        stream.write(&msb)?;
+        stream.write(&lsb)?;
 
         stream.write(&self.topic_filter.as_bytes())?;
 

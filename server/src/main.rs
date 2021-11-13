@@ -4,6 +4,7 @@ use std::io::Read;
 use std::net::{TcpListener};
 use structs::subscribe::Subscribe;
 use structs::connect::Connect;
+use structs::unsubscribe::Unsubscribe;
 use crate::pingreq::Pingreq;
 
 fn main() -> Result<(), ()> {
@@ -34,6 +35,7 @@ fn handle_client(stream: &mut dyn Read) -> std::io::Result<()> {
     match n {
         1 => handle_connect(stream),
         8 => handle_subscribe(stream),
+        10 => handle_unsubscribe(stream),
         12 => handle_pingreq(stream),
         _ => {}
     }
@@ -54,6 +56,12 @@ fn handle_subscribe(stream: &mut dyn Read) {
     let packet = Subscribe::read_from(stream);
     println!("Recibió subscribe {:?}", packet);
 }
+
+fn handle_unsubscribe(stream: &mut dyn Read) {
+    let packet = Unsubscribe::read_from(stream);
+    println!("Recibió unsubscribe {:?}", packet);
+}
+
 
 #[cfg(test)]
 mod tests {

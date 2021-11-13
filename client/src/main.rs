@@ -12,10 +12,10 @@ fn main() -> Result<(), ()> {
 fn client_run(address: &str) -> std::io::Result<()> {
     let mut socket = TcpStream::connect(address)?;
 
-    let byte = (128_u8).to_be_bytes(); // 128
+    let byte = (160_u8).to_be_bytes(); // 128
     socket.write_all(&byte).expect("Error when tried to send message.");
 
-    let protocol = subscribe();
+    let protocol = unsubscribe();
 
     println!("Enviando: {:?}", protocol);
     protocol.write_to(&mut socket).unwrap();

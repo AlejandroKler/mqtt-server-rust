@@ -1,9 +1,9 @@
-use std::io::{Read, Write};
 use crate::utils::read_string_from_stream;
+use std::io::{Read, Write};
 
 #[derive(Debug)]
-pub struct Unsubscribe<> {
-    pub payload: Vec<UnsubscribeTopic>
+pub struct Unsubscribe {
+    pub payload: Vec<UnsubscribeTopic>,
 }
 
 #[derive(Debug)]
@@ -14,7 +14,9 @@ pub struct UnsubscribeTopic {
 impl Unsubscribe {
     pub fn write_to(&self, stream: &mut dyn Write) -> std::io::Result<()> {
         for unsubscribe_topic in &self.payload {
-            unsubscribe_topic.write_to(stream).expect("Error al leer el protocolo");
+            unsubscribe_topic
+                .write_to(stream)
+                .expect("Error al leer el protocolo");
         }
         Ok(())
     }
@@ -22,7 +24,7 @@ impl Unsubscribe {
     pub fn read_from(stream: &mut dyn Read) -> std::io::Result<Unsubscribe> {
         let mut payload: Vec<UnsubscribeTopic> = Vec::new();
         payload.push(UnsubscribeTopic::read_from(stream).unwrap());
-        Ok(Unsubscribe{payload})
+        Ok(Unsubscribe { payload })
     }
 }
 
@@ -47,6 +49,8 @@ impl UnsubscribeTopic {
         // Leo nombre del tópico
         let topic = read_string_from_stream(stream, topic_length);
 
-        Ok(UnsubscribeTopic{ topic_filter: topic})
+        Ok(UnsubscribeTopic {
+            topic_filter: topic,
+        })
     }
 }

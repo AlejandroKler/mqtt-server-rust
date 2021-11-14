@@ -1,14 +1,13 @@
-
-use std::io::Read;
-use std::io::Write;
-use std::io::Result;
 use std::io::Error;
 use std::io::ErrorKind;
+use std::io::Read;
+use std::io::Result;
+use std::io::Write;
 
 pub fn from_bytes_to_size(stream: &mut dyn Read) -> Result<u32> {
-    let mut multiplier :u32 = 1;
-    let mut value :u32 = 0;
-    let mut encoded_byte :u8;
+    let mut multiplier: u32 = 1;
+    let mut value: u32 = 0;
+    let mut encoded_byte: u8;
     loop {
         let mut byte_buffer = [0u8; 1];
         stream.read_exact(&mut byte_buffer)?;
@@ -16,7 +15,7 @@ pub fn from_bytes_to_size(stream: &mut dyn Read) -> Result<u32> {
 
         value += ((encoded_byte & 127) as u32) * multiplier;
 
-        if u32::from(multiplier) > 128_u32*128_u32*128_u32 {
+        if u32::from(multiplier) > 128_u32 * 128_u32 * 128_u32 {
             return Err(Error::new(ErrorKind::Other, "Malformed Remaining Length"));
         }
 
@@ -31,7 +30,7 @@ pub fn from_bytes_to_size(stream: &mut dyn Read) -> Result<u32> {
 
 pub fn write_size_in_stream(stream: &mut dyn Write, size: &u32) {
     let mut number = *size;
-    let mut encoded_byte : u8;
+    let mut encoded_byte: u8;
     loop {
         encoded_byte = (number % 128) as u8;
         number = number / 128;
@@ -40,7 +39,9 @@ pub fn write_size_in_stream(stream: &mut dyn Write, size: &u32) {
             encoded_byte = encoded_byte | 128;
         }
 
-        stream.write(&[encoded_byte]).expect("Fail writing bytes for remaining length");
+        stream
+            .write(&[encoded_byte])
+            .expect("Fail writing bytes for remaining length");
 
         if number <= 0 {
             break;
@@ -51,9 +52,9 @@ pub fn write_size_in_stream(stream: &mut dyn Write, size: &u32) {
 #[cfg(test)]
 mod tests {
 
-    use std::io::Cursor;
-    use crate::remaining_length::write_size_in_stream;
     use crate::remaining_length::from_bytes_to_size;
+    use crate::remaining_length::write_size_in_stream;
+    use std::io::Cursor;
 
     #[test]
     fn test() {
@@ -76,7 +77,7 @@ mod tests {
         stream.set_position(0);
 
         // Read remaining length
-        let remaining_len =  from_bytes_to_size(&mut stream).unwrap();
+        let remaining_len = from_bytes_to_size(&mut stream).unwrap();
 
         assert_eq!(remaining_len, size);
     }

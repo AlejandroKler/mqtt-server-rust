@@ -3,26 +3,36 @@ use crate::subscribe::{Subscribe, SubscribeTopic};
 use crate::unsubscribe::{Unsubscribe, UnsubscribeTopic};
 
 pub fn connect() -> Connect {
-    return Connect{
+    return Connect {
         protocol: "MQTT".to_owned(),
         username: None,
-        password: Some("Asd".to_owned()),
+        password: Some([1u8, 2u8, 3u8, 4u8].to_vec()),
         will_retain: true,
         qos: 1,
-        will_flag: false,
-        clean_session: true
-    }
+        clean_session: true,
+        keep_alive: 120,
+        client_id: "random_client_id".to_owned(),
+        will_topic: Some("will-topic".to_owned()),
+        will_message: Some([12u8, 14u8].to_vec()),
+    };
 }
 
 pub fn subscribe() -> Subscribe {
     let mut payload = Vec::new();
-    payload.push(SubscribeTopic { topic_filter: "a/b".to_string(), qos: 1 });
-    return Subscribe {payload}
+    payload.push(SubscribeTopic {
+        topic_filter: "a/b".to_string(),
+        qos: 1,
+    });
+    return Subscribe { payload };
 }
 
 pub fn unsubscribe() -> Unsubscribe {
     let mut payload = Vec::new();
-    payload.push(UnsubscribeTopic { topic_filter: "a/b".to_string()});
-    payload.push(UnsubscribeTopic { topic_filter: "asd/bcd".to_string()});
-    return Unsubscribe {payload}
+    payload.push(UnsubscribeTopic {
+        topic_filter: "a/b".to_string(),
+    });
+    payload.push(UnsubscribeTopic {
+        topic_filter: "asd/bcd".to_string(),
+    });
+    return Unsubscribe { payload };
 }

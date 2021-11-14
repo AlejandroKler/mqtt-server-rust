@@ -1,19 +1,24 @@
-use std::io::{Write, Read};
+use crate::utils::{
+    read_encoded_bytes, read_encoded_string, write_encoded_bytes, write_encoded_string,
+};
+use std::io::{Read, Write};
 
 #[derive(Debug)]
-pub struct Connect<> {
+pub struct Connect {
     pub protocol: String,
     pub username: Option<String>,
-    pub password: Option<String>,
+    pub password: Option<Vec<u8>>,
     pub will_retain: bool,
     pub qos: u8,
-    pub will_flag: bool,
     pub clean_session: bool,
+    pub keep_alive: u16,
+    pub client_id: String,
+    pub will_topic: Option<String>,
+    pub will_message: Option<Vec<u8>>,
 }
 
 impl Connect {
     pub fn write_to(&self, stream: &mut dyn Write) -> std::io::Result<()> {
-
         let byte0 = (0 as u8).to_be_bytes(); // Length MSB (0)
         let byte1 = (4 as u8).to_be_bytes(); // Length LSB (4)
 
@@ -25,7 +30,7 @@ impl Connect {
         let byte7 = (4 as u8).to_be_bytes(); // level
         stream.write(&byte7)?;
 
-        let mut byte8 :u8 = 0;
+        let mut byte8: u8 = 0;
         if self.username.is_some() {
             byte8 = byte8 | (128 as u8);
         }
@@ -36,7 +41,7 @@ impl Connect {
             byte8 = byte8 | (32 as u8);
         }
         byte8 = byte8 | (&self.qos << 3);
-        if self.will_flag {
+        if self.will_message.is_some() {
             byte8 = byte8 | (4 as u8);
         }
         if self.clean_session {
@@ -44,14 +49,39 @@ impl Connect {
         }
         stream.write(&[byte8])?;
 
-        /*let size_be = (self.protocol.len() as u32).to_be_bytes();
-        stream.write(&size_be)?;
-        stream.write(&self.protocol.as_bytes())?;*/
+        // Keep alive
+        let keep_alive_bytes = self.keep_alive.to_be_bytes();
+        stream.write(&keep_alive_bytes)?;
+
+        // Payload
+
+        // Client id
+        write_encoded_string(stream, &self.client_id);
+
+        // Will Topic
+        if self.will_topic.is_some() {
+            write_encoded_string(stream, &self.will_topic.as_ref().unwrap());
+        }
+
+        // Will Message
+        if self.will_message.is_some() {
+            write_encoded_bytes(stream, &self.will_message.as_ref().unwrap());
+        }
+
+        // Username
+        if self.username.is_some() {
+            write_encoded_string(stream, &self.username.as_ref().unwrap());
+        }
+
+        // Password
+        if self.password.is_some() {
+            write_encoded_bytes(stream, &self.password.as_ref().unwrap());
+        }
+
         Ok(())
     }
 
     pub fn read_from(stream: &mut dyn Read) -> std::io::Result<Connect> {
-
         let mut buffer = [0u8];
         stream.read_exact(&mut buffer)?;
         stream.read_exact(&mut buffer)?;
@@ -71,26 +101,94 @@ impl Connect {
         stream.read_exact(&mut buffer)?;
         let byte8 = u8::from_be_bytes(buffer);
 
-        let clean_session =  byte8 & (1 << 1) != 0;
-        let will_flag =  byte8 & (1 << 2) != 0;
-        let will_retain =  byte8 & (1 << 5) != 0;
-        let password_flag =  byte8 & (1 << 6) != 0;
-        let username_flag =  byte8 & (1 << 7) != 0;
-
-        let username = if username_flag { Some("con user".to_owned()) } else { None };
-        let password = if password_flag { Some("con pass".to_owned()) } else { None };
-
+        let clean_session = byte8 & (1 << 1) != 0;
+        let will_flag = byte8 & (1 << 2) != 0;
+        let will_retain = byte8 & (1 << 5) != 0;
+        let password_flag = byte8 & (1 << 6) != 0;
+        let username_flag = byte8 & (1 << 7) != 0;
         let qos: u8 = (byte8 << 3) >> 6;
 
-        let connect = Connect{
+        // Keep alive
+        let mut buffer = [0u8; 2];
+        stream.read_exact(&mut buffer)?;
+        let keep_alive = u16::from_be_bytes(buffer);
+
+        // Payload
+
+        let client_id = read_encoded_string(stream);
+
+        let mut will_topic = None;
+        let mut will_message = None;
+        if will_flag {
+            will_topic = Some(read_encoded_string(stream));
+            will_message = Some(read_encoded_bytes(stream));
+        }
+
+        let mut username = None;
+        if username_flag {
+            username = Some(read_encoded_string(stream));
+        }
+
+        let mut password = None;
+        if password_flag {
+            password = Some(read_encoded_bytes(stream));
+        }
+
+        let connect = Connect {
             protocol,
             username,
             password,
             will_retain,
             qos,
-            will_flag,
             clean_session,
+            keep_alive,
+            client_id,
+            will_topic,
+            will_message,
         };
         Ok(connect)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+
+    use crate::connect::Connect;
+    use std::io::Cursor;
+
+    #[test]
+    fn parse() {
+        let mut stream = &mut Cursor::new(Vec::new()); // Create fake stream
+
+        // Given
+        let packet = Connect {
+            protocol: "MQTT".to_owned(),
+            username: Some("user_name".to_owned()),
+            password: Some([4u8, 3u8, 2u8, 1u8].to_vec()),
+            will_retain: true,
+            qos: 1,
+            clean_session: true,
+            keep_alive: 120,
+            client_id: "client-12314".to_owned(),
+            will_topic: Some("will-topic".to_owned()),
+            will_message: Some([12u8, 14u8].to_vec()),
+        };
+
+        // When
+        packet.write_to(&mut stream).ok();
+        stream.set_position(0); // Restart cursor position in stream
+        let result = Connect::read_from(stream).unwrap();
+
+        // Then
+        assert_eq!(packet.protocol, result.protocol);
+        assert_eq!(packet.username, result.username);
+        assert_eq!(packet.password, result.password);
+        assert_eq!(packet.will_retain, result.will_retain);
+        assert_eq!(packet.qos, result.qos);
+        assert_eq!(packet.clean_session, result.clean_session);
+        assert_eq!(packet.keep_alive, result.keep_alive);
+        assert_eq!(packet.client_id, result.client_id);
+        assert_eq!(packet.will_topic, result.will_topic);
+        assert_eq!(packet.will_message, result.will_message);
     }
 }

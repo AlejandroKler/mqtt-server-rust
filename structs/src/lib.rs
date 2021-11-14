@@ -1,9 +1,9 @@
 pub mod connect;
-pub mod unsubscribe;
 pub mod subscribe;
+pub mod unsubscribe;
 
-pub mod struct_mother;
 pub mod remaining_length;
+pub mod struct_mother;
 mod utils;
 
 #[cfg(test)]

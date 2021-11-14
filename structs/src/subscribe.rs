@@ -1,9 +1,9 @@
-use std::io::{Read, Write};
 use crate::utils::read_string_from_stream;
+use std::io::{Read, Write};
 
 #[derive(Debug)]
-pub struct Subscribe<> {
-    pub payload: Vec<SubscribeTopic>
+pub struct Subscribe {
+    pub payload: Vec<SubscribeTopic>,
 }
 
 #[derive(Debug)]
@@ -15,7 +15,9 @@ pub struct SubscribeTopic {
 impl Subscribe {
     pub fn write_to(&self, stream: &mut dyn Write) -> std::io::Result<()> {
         for subscribe_topic in &self.payload {
-            subscribe_topic.write_to(stream).expect("Error al leer el protocolo");
+            subscribe_topic
+                .write_to(stream)
+                .expect("Error al leer el protocolo");
         }
         Ok(())
     }
@@ -23,7 +25,7 @@ impl Subscribe {
     pub fn read_from(stream: &mut dyn Read) -> std::io::Result<Subscribe> {
         let mut payload: Vec<SubscribeTopic> = Vec::new();
         payload.push(SubscribeTopic::read_from(stream).unwrap());
-        Ok(Subscribe{payload})
+        Ok(Subscribe { payload })
     }
 }
 
@@ -55,19 +57,23 @@ impl SubscribeTopic {
         stream.read_exact(&mut buffer)?;
         let qos = u8::from_be_bytes(buffer);
 
-        Ok(SubscribeTopic{ topic_filter: topic, qos })
+        Ok(SubscribeTopic {
+            topic_filter: topic,
+            qos,
+        })
     }
 }
 
-
 pub struct Suback {
-    pub code: Vec<u8>
+    pub code: Vec<u8>,
 }
 
 impl Suback {
     pub fn write_to(&self, stream: &mut dyn Write) -> std::io::Result<()> {
         for codes in &self.code {
-            stream.write(&codes.to_be_bytes()).expect("Error al leer el protocolo");
+            stream
+                .write(&codes.to_be_bytes())
+                .expect("Error al leer el protocolo");
             return Ok(());
         }
         Ok(())

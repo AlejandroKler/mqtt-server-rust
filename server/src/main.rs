@@ -1,11 +1,11 @@
 mod pingreq;
 
-use std::io::Read;
-use std::net::{TcpListener};
-use structs::subscribe::Subscribe;
-use structs::connect::Connect;
-use structs::unsubscribe::Unsubscribe;
 use crate::pingreq::Pingreq;
+use std::io::Read;
+use std::net::TcpListener;
+use structs::connect::Connect;
+use structs::subscribe::Subscribe;
+use structs::unsubscribe::Unsubscribe;
 
 fn main() -> Result<(), ()> {
     let address = "0.0.0.0:5000".to_owned();
@@ -61,7 +61,6 @@ fn handle_unsubscribe(stream: &mut dyn Read) {
     let packet = Unsubscribe::read_from(stream);
     println!("Recibió unsubscribe {:?}", packet);
 }
-
 
 #[cfg(test)]
 mod tests {

@@ -5,7 +5,7 @@ pub struct ClientSession<'a> {
     pub connected: bool, // If already receive a CONNECT packet
 }
 
-impl ClientSession {
+impl ClientSession<'_> {
     pub fn disconnect(&self) {
         // TODO
     }

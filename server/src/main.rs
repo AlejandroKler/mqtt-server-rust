@@ -1,11 +1,16 @@
 mod pingreq;
+mod execute_connect;
+mod client_session;
 
 use crate::pingreq::Pingreq;
 use std::io::Read;
 use std::net::TcpListener;
+use std::net::TcpStream;
 use structs::connect::Connect;
 use structs::subscribe::Subscribe;
 use structs::unsubscribe::Unsubscribe;
+use crate::client_session::ClientSession;
+use crate::execute_connect::execute_connect;
 
 fn main() -> Result<(), ()> {
     let address = "0.0.0.0:5000".to_owned();
@@ -18,7 +23,8 @@ fn server_run(address: &str) -> std::io::Result<()> {
     for stream in listener.incoming() {
         match stream {
             Ok(mut stream) => {
-                handle_client(&mut stream)?;
+                let mut client_session = get_session(&mut stream);
+                handle_client(&mut client_session)?;
             }
             Err(error) => eprintln!("Error when tried to use stream. Error = {:?}", error),
         }
@@ -26,39 +32,48 @@ fn server_run(address: &str) -> std::io::Result<()> {
     Ok(())
 }
 
-fn handle_client(stream: &mut dyn Read) -> std::io::Result<()> {
+fn get_session(tcp_stream: &mut TcpStream) -> ClientSession {
+    ClientSession{
+        tcp_stream,
+        connected: false
+    }
+}
+
+fn handle_client(client_session: &mut ClientSession) -> std::io::Result<()> {
     let mut byte_buffer = [0u8; 1];
+    let stream = &mut client_session.tcp_stream;
     stream.read_exact(&mut byte_buffer)?;
     let byte = u8::from_be_bytes(byte_buffer);
     let n = byte >> 4;
 
     match n {
-        1 => handle_connect(stream),
-        8 => handle_subscribe(stream),
-        10 => handle_unsubscribe(stream),
-        12 => handle_pingreq(stream),
+        1 => handle_connect(client_session),
+        8 => handle_subscribe(client_session),
+        10 => handle_unsubscribe(client_session),
+        12 => handle_pingreq(client_session),
         _ => {}
     }
     Ok(())
 }
 
-fn handle_connect(stream: &mut dyn Read) {
-    let connect = Connect::read_from(stream);
+fn handle_connect(client_session: &mut ClientSession) {
+    let connect = Connect::read_from(client_session.tcp_stream).unwrap();
     println!("Recibió connect {:?}", connect);
+    execute_connect(&connect, client_session);
 }
 
-fn handle_pingreq(stream: &mut dyn Read) {
-    let packet = Pingreq::read_from(stream);
+fn handle_pingreq(client_session: &mut ClientSession) {
+    let packet = Pingreq::read_from(client_session.tcp_stream).unwrap();
     println!("Recibió pingreq {:?}", packet);
 }
 
-fn handle_subscribe(stream: &mut dyn Read) {
-    let packet = Subscribe::read_from(stream);
+fn handle_subscribe(client_session: &mut ClientSession) {
+    let packet = Subscribe::read_from(client_session.tcp_stream).unwrap();
     println!("Recibió subscribe {:?}", packet);
 }
 
-fn handle_unsubscribe(stream: &mut dyn Read) {
-    let packet = Unsubscribe::read_from(stream);
+fn handle_unsubscribe(client_session: &mut ClientSession) {
+    let packet = Unsubscribe::read_from(client_session.tcp_stream).unwrap();
     println!("Recibió unsubscribe {:?}", packet);
 }
 

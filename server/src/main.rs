@@ -1,16 +1,17 @@
-mod pingreq;
 mod execute_connect;
 mod client_session;
+mod execute_pingreq;
 
-use crate::pingreq::Pingreq;
 use std::io::Read;
 use std::net::TcpListener;
 use std::net::TcpStream;
 use structs::connect::Connect;
 use structs::subscribe::Subscribe;
 use structs::unsubscribe::Unsubscribe;
+use structs::pingreq::Pingreq;
 use crate::client_session::ClientSession;
 use crate::execute_connect::execute_connect;
+use crate::execute_pingreq::execute_pingreq;
 
 fn main() -> Result<(), ()> {
     let address = "0.0.0.0:5000".to_owned();
@@ -65,6 +66,7 @@ fn handle_connect(client_session: &mut ClientSession) {
 fn handle_pingreq(client_session: &mut ClientSession) {
     let packet = Pingreq::read_from(client_session.tcp_stream).unwrap();
     println!("Recibió pingreq {:?}", packet);
+    execute_pingreq(&packet, client_session);
 }
 
 fn handle_subscribe(client_session: &mut ClientSession) {

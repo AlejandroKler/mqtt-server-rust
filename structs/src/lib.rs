@@ -1,5 +1,7 @@
 pub mod connack;
 pub mod connect;
+pub mod pingreq;
+pub mod pingresp;
 pub mod subscribe;
 pub mod unsubscribe;
 

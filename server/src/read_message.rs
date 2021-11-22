@@ -1,0 +1,41 @@
+use structs::{connect::Connect, fixed_header::FixedHeader, packet_type::{CONNECT_PACKET_TYPE, PINGREQ_PACKET_TYPE, SUBSCRIBE_PACKET_TYPE, UNSUBSCRIBE_PACKET_TYPE}, pingreq::Pingreq, subscribe::Subscribe, unsubscribe::Unsubscribe};
+
+use crate::{client_session::ClientSession, execute_connect::execute_connect, execute_pingreq::execute_pingreq};
+
+
+pub fn read_message(client_session: &mut ClientSession) -> std::io::Result<()> {
+
+    let fixed_header = FixedHeader::read_from(client_session.tcp_stream)
+        .expect("To do handle error");
+
+    match fixed_header.packet_type {
+        CONNECT_PACKET_TYPE => handle_connect(client_session, &fixed_header),
+        SUBSCRIBE_PACKET_TYPE => handle_subscribe(client_session, &fixed_header),
+        UNSUBSCRIBE_PACKET_TYPE => handle_unsubscribe(client_session, &fixed_header),
+        PINGREQ_PACKET_TYPE => handle_pingreq(client_session, &fixed_header),
+        _ => {}
+    }
+    Ok(())
+}
+
+fn handle_connect(client_session: &mut ClientSession, fixed_header: &FixedHeader) {
+    let connect = Connect::read_from(client_session.tcp_stream, fixed_header).unwrap();
+    println!("Recibió connect {:?}", connect);
+    execute_connect(&connect, client_session);
+}
+
+fn handle_pingreq(client_session: &mut ClientSession, _fixed_header: &FixedHeader) {
+    let packet = Pingreq::read_from(client_session.tcp_stream).unwrap();
+    println!("Recibió pingreq {:?}", packet);
+    execute_pingreq(&packet, client_session);
+}
+
+fn handle_subscribe(client_session: &mut ClientSession, _fixed_header: &FixedHeader) {
+    let packet = Subscribe::read_from(client_session.tcp_stream).unwrap();
+    println!("Recibió subscribe {:?}", packet);
+}
+
+fn handle_unsubscribe(client_session: &mut ClientSession, _fixed_header: &FixedHeader) {
+    let packet = Unsubscribe::read_from(client_session.tcp_stream).unwrap();
+    println!("Recibió unsubscribe {:?}", packet);
+}

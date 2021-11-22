@@ -1,6 +1,6 @@
-use crate::utils::{
+use crate::{fixed_header::FixedHeader, packet_type::CONNECT_PACKET_TYPE, utils::{
     read_encoded_bytes, read_encoded_string, write_encoded_bytes, write_encoded_string,
-};
+}};
 use std::io::{Read, Write};
 
 #[derive(Debug)]
@@ -19,6 +19,9 @@ pub struct Connect {
 
 impl Connect {
     pub fn write_to(&self, stream: &mut dyn Write) -> std::io::Result<()> {
+        
+        self.write_fixed_header(stream)?;
+        
         let byte0 = (0 as u8).to_be_bytes(); // Length MSB (0)
         let byte1 = (4 as u8).to_be_bytes(); // Length LSB (4)
 
@@ -81,7 +84,32 @@ impl Connect {
         Ok(())
     }
 
-    pub fn read_from(stream: &mut dyn Read) -> std::io::Result<Connect> {
+    fn write_fixed_header(&self, stream: &mut dyn Write) -> std::io::Result<()> {
+        let mut remaining_length = 10; // Variable header
+        remaining_length += 2 + self.client_id.len();
+        if self.will_topic.is_some() {
+            remaining_length += 2 + self.will_topic.as_ref().unwrap().len();
+        }
+        if self.will_message.is_some() {
+            remaining_length += 2 + self.will_message.as_ref().unwrap().len();
+        }
+        if self.username.is_some() {
+            remaining_length += 2 + self.username.as_ref().unwrap().len();
+        }
+        if self.password.is_some() {
+            remaining_length += 2 + self.password.as_ref().unwrap().len();
+        }
+
+        let fixed_header= FixedHeader{
+            packet_type: CONNECT_PACKET_TYPE,
+            flags: 0,
+            remaining_length: remaining_length as u32,
+        };
+        fixed_header.write_to(stream)?;
+        Ok(())
+    }
+
+    pub fn read_from(stream: &mut dyn Read, _fixed_header: &FixedHeader) -> std::io::Result<Connect> {
         let mut buffer = [0u8];
         stream.read_exact(&mut buffer)?;
         stream.read_exact(&mut buffer)?;
@@ -153,7 +181,7 @@ impl Connect {
 #[cfg(test)]
 mod tests {
 
-    use crate::connect::Connect;
+    use crate::{connect::Connect, fixed_header::FixedHeader, packet_type::CONNECT_PACKET_TYPE};
     use std::io::Cursor;
 
     #[test]
@@ -173,11 +201,13 @@ mod tests {
             will_topic: Some("will-topic".to_owned()),
             will_message: Some([12u8, 14u8].to_vec()),
         };
+        let fixed_header = FixedHeader{ packet_type: CONNECT_PACKET_TYPE, flags: 0, remaining_length: 100 };
 
         // When
         packet.write_to(&mut stream).ok();
         stream.set_position(0); // Restart cursor position in stream
-        let result = Connect::read_from(stream).unwrap();
+        FixedHeader::read_from(stream).ok();
+        let result = Connect::read_from(stream, &fixed_header).unwrap();
 
         // Then
         assert_eq!(packet.protocol, result.protocol);

@@ -1,4 +1,4 @@
-use crate::utils::read_string_from_stream;
+use crate::{fixed_header::FixedHeader, packet_type::UNSUBSCRIBE_PACKET_TYPE, utils::read_string_from_stream};
 use std::io::{Read, Write};
 
 #[derive(Debug)]
@@ -13,11 +13,28 @@ pub struct UnsubscribeTopic {
 
 impl Unsubscribe {
     pub fn write_to(&self, stream: &mut dyn Write) -> std::io::Result<()> {
+        self.write_fixed_header(stream)?;
+
         for unsubscribe_topic in &self.payload {
             unsubscribe_topic
                 .write_to(stream)
                 .expect("Error al leer el protocolo");
         }
+        Ok(())
+    }
+
+    fn write_fixed_header(&self, stream: &mut dyn Write) -> std::io::Result<()> {
+        let mut remaining_length = 2; // Variable header
+        for unsubscribe_topic in &self.payload {
+            remaining_length += 3 + unsubscribe_topic.topic_filter.len();
+        }
+
+        let fixed_header= FixedHeader{
+            packet_type: UNSUBSCRIBE_PACKET_TYPE,
+            flags: 0,
+            remaining_length: remaining_length as u32,
+        };
+        fixed_header.write_to(stream)?;
         Ok(())
     }
 
@@ -39,6 +56,8 @@ impl UnsubscribeTopic {
 
         Ok(())
     }
+
+    
 
     pub fn read_from(stream: &mut dyn Read) -> std::io::Result<UnsubscribeTopic> {
         let mut buffer = [0u8];

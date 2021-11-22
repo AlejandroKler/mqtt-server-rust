@@ -1,5 +1,7 @@
 use std::io::{Read, Write};
 
+use crate::{fixed_header::FixedHeader, packet_type::CONNACK_PACKET_TYPE};
+
 #[derive(Debug)]
 pub struct Connack {
     pub session_present: bool,
@@ -29,6 +31,8 @@ impl Connack {
 
     pub fn write_to(&self, stream: &mut dyn Write) -> std::io::Result<()> {
 
+        self.write_fixed_header(stream)?;
+
         // Session present
         let mut byte0 = 0u8;
         if self.session_present {
@@ -41,12 +45,24 @@ impl Connack {
 
         Ok(())
     }
+
+    fn write_fixed_header(&self, stream: &mut dyn Write) -> std::io::Result<()> {
+        let remaining_length = 2; // Variable header
+        let fixed_header= FixedHeader{
+            packet_type: CONNACK_PACKET_TYPE,
+            flags: 0,
+            remaining_length: remaining_length as u32,
+        };
+        fixed_header.write_to(stream)?;
+        Ok(())
+    }
+
 }
 
 #[cfg(test)]
 mod tests {
 
-    use crate::connack::Connack;
+    use crate::{connack::Connack, fixed_header::FixedHeader};
     use std::io::Cursor;
 
     #[test]
@@ -62,6 +78,7 @@ mod tests {
         // When
         packet.write_to(&mut stream).ok();
         stream.set_position(0); // Restart cursor position in stream
+        FixedHeader::read_from(stream).ok();
         let result = Connack::read_from(stream).unwrap();
 
         // Then

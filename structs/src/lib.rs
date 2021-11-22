@@ -4,9 +4,10 @@ pub mod pingreq;
 pub mod pingresp;
 pub mod subscribe;
 pub mod unsubscribe;
-
+pub mod fixed_header;
 pub mod remaining_length;
 pub mod struct_mother;
+pub mod packet_type;
 mod utils;
 
 #[cfg(test)]

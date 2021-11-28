@@ -5,8 +5,9 @@ mod read_message;
 
 use std::net::TcpListener;
 use std::net::TcpStream;
+use std::thread;
 use crate::client_session::ClientSession;
-use crate::read_message::read_message;
+use crate::read_message::read_messages;
 
 fn main() -> Result<(), ()> {
     let address = "0.0.0.0:5123".to_owned();
@@ -19,13 +20,19 @@ fn server_run(address: &str) -> std::io::Result<()> {
     for stream in listener.incoming() {
         match stream {
             Ok(mut stream) => {
-                let mut client_session = get_session(&mut stream);
-                read_message(&mut client_session)?;
+                thread::spawn(move || {
+                    execute_client(&mut stream);
+                });
             }
             Err(error) => eprintln!("Error when tried to use stream. Error = {:?}", error),
         }
     }
     Ok(())
+}
+
+fn execute_client(stream: &mut TcpStream) {
+    let mut client_session = get_session(stream);
+    read_messages(&mut client_session).ok();
 }
 
 fn get_session(tcp_stream: &mut TcpStream) -> ClientSession {

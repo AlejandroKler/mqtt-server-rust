@@ -3,10 +3,18 @@ use structs::{connect::Connect, fixed_header::FixedHeader, packet_type::{CONNECT
 use crate::{client_session::ClientSession, execute_connect::execute_connect, execute_pingreq::execute_pingreq};
 
 
-pub fn read_message(client_session: &mut ClientSession) -> std::io::Result<()> {
+pub fn read_messages(client_session: &mut ClientSession) -> std::io::Result<()> {
+    loop {
+        if read_one_message(client_session).is_err() {
+            break;
+        }
+    }
+    Ok(())
+}
 
-    let fixed_header = FixedHeader::read_from(client_session.tcp_stream)
-        .expect("To do handle error");
+fn read_one_message(client_session: &mut ClientSession) -> std::io::Result<()> {
+
+    let fixed_header = FixedHeader::read_from(client_session.tcp_stream)?;
 
     match fixed_header.packet_type {
         CONNECT_PACKET_TYPE => handle_connect(client_session, &fixed_header),

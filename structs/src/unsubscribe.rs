@@ -1,12 +1,12 @@
 use crate::{fixed_header::FixedHeader, packet_type::UNSUBSCRIBE_PACKET_TYPE, utils::read_string_from_stream};
 use std::io::{Read, Write};
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct Unsubscribe {
     pub payload: Vec<UnsubscribeTopic>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct UnsubscribeTopic {
     pub topic_filter: String,
 }
@@ -38,7 +38,7 @@ impl Unsubscribe {
         Ok(())
     }
 
-    pub fn read_from(stream: &mut dyn Read) -> std::io::Result<Unsubscribe> {
+    pub fn read_from(stream: &mut dyn Read, fixedHeader: &FixedHeader) -> std::io::Result<Unsubscribe> {
         let mut payload: Vec<UnsubscribeTopic> = Vec::new();
         payload.push(UnsubscribeTopic::read_from(stream).unwrap());
         Ok(Unsubscribe { payload })
@@ -57,8 +57,6 @@ impl UnsubscribeTopic {
         Ok(())
     }
 
-    
-
     pub fn read_from(stream: &mut dyn Read) -> std::io::Result<UnsubscribeTopic> {
         let mut buffer = [0u8];
         stream.read_exact(&mut buffer)?;
@@ -71,5 +69,46 @@ impl UnsubscribeTopic {
         Ok(UnsubscribeTopic {
             topic_filter: topic,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+
+    use std::io::Cursor;
+    use crate::fixed_header::FixedHeader;
+    use crate::publish::Publish;
+    use crate::unsubscribe::{Unsubscribe, UnsubscribeTopic};
+
+    #[test]
+    fn parse() {
+        let mut stream = &mut Cursor::new(Vec::new());
+
+        // Given
+        let fixedHeader = FixedHeader {
+            packet_type: 0,
+            flags: 0,
+            remaining_length: 100
+        };
+
+        let unsubscribeTopic = UnsubscribeTopic {
+            topic_filter: "TOPIC_NAME".to_string()
+        };
+
+        let mut payload = Vec::new();
+        payload.push(unsubscribeTopic);
+
+        let packet = Unsubscribe {
+            payload: payload
+        };
+
+        // When
+        packet.write_to(&mut stream).ok();
+        stream.set_position(0);
+        FixedHeader::read_from(stream).ok();
+        let result = Unsubscribe::read_from(stream, &fixedHeader).unwrap();
+
+        // Then
+        assert_eq!(packet.payload, result.payload);
     }
 }

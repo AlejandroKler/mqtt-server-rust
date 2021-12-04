@@ -5,7 +5,7 @@ use structs::{connect::Connect, fixed_header::FixedHeader, packet_type::{CONNECT
 use crate::{client_session::ClientSession, execute_connect::execute_connect, execute_pingreq::execute_pingreq, context::Context};
 
 
-pub fn read_messages<'a>(context: Arc<Mutex<Context<'a>>>, client_session: &mut ClientSession) -> std::io::Result<()> {
+pub fn read_messages(context: Arc<Mutex<Context>>, client_session: &mut ClientSession) -> std::io::Result<()> {
     loop {
         if read_one_message(context.clone(), client_session).is_err() {
             break;
@@ -14,9 +14,9 @@ pub fn read_messages<'a>(context: Arc<Mutex<Context<'a>>>, client_session: &mut 
     Ok(())
 }
 
-fn read_one_message<'a>(context: Arc<Mutex<Context<'a>>>, client_session: &mut ClientSession) -> std::io::Result<()> {
+fn read_one_message(context: Arc<Mutex<Context>>, client_session: &mut ClientSession) -> std::io::Result<()> {
 
-    let fixed_header = FixedHeader::read_from(client_session.tcp_stream)?;
+    let fixed_header = FixedHeader::read_from(&mut client_session.tcp_stream)?;
 
     match fixed_header.packet_type {
         CONNECT_PACKET_TYPE => handle_connect(context, client_session, &fixed_header),
@@ -28,24 +28,24 @@ fn read_one_message<'a>(context: Arc<Mutex<Context<'a>>>, client_session: &mut C
     Ok(())
 }
 
-fn handle_connect<'a>(context: Arc<Mutex<Context<'a>>>, client_session: &mut ClientSession, fixed_header: &FixedHeader) {
-    let connect = Connect::read_from(client_session.tcp_stream, fixed_header).unwrap();
+fn handle_connect(context: Arc<Mutex<Context>>, client_session: &mut ClientSession, fixed_header: &FixedHeader) {
+    let connect = Connect::read_from(&mut client_session.tcp_stream, fixed_header).unwrap();
     println!("Recibió connect {:?}", connect);
     execute_connect(context, &connect, client_session);
 }
 
 fn handle_pingreq(client_session: &mut ClientSession, _fixed_header: &FixedHeader) {
-    let packet = Pingreq::read_from(client_session.tcp_stream).unwrap();
+    let packet = Pingreq::read_from(&mut client_session.tcp_stream).unwrap();
     println!("Recibió pingreq {:?}", packet);
     execute_pingreq(&packet, client_session);
 }
 
 fn handle_subscribe(client_session: &mut ClientSession, _fixed_header: &FixedHeader) {
-    let packet = Subscribe::read_from(client_session.tcp_stream).unwrap();
+    let packet = Subscribe::read_from(&mut client_session.tcp_stream).unwrap();
     println!("Recibió subscribe {:?}", packet);
 }
 
 fn handle_unsubscribe(client_session: &mut ClientSession, _fixed_header: &FixedHeader) {
-    let packet = Unsubscribe::read_from(client_session.tcp_stream).unwrap();
+    let packet = Unsubscribe::read_from(&mut client_session.tcp_stream).unwrap();
     println!("Recibió unsubscribe {:?}", packet);
 }

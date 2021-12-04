@@ -30,10 +30,10 @@ fn server_run(address: &str) -> std::io::Result<()> {
 
     for stream in listener.incoming() {
         match stream {
-            Ok(mut stream) => {
+            Ok(stream) => {
                 let context_clone = context.clone();
                 thread::spawn(move || {
-                    execute_client(context_clone, &mut stream);
+                    execute_client(context_clone, stream);
                 });
             }
             Err(error) => eprintln!("Error when tried to use stream. Error = {:?}", error),
@@ -43,12 +43,12 @@ fn server_run(address: &str) -> std::io::Result<()> {
 }
 
 
-fn execute_client<'a>(context: Arc<Mutex<Context<'a>>>, stream: &mut TcpStream) {
+fn execute_client(context: Arc<Mutex<Context>>, stream: TcpStream) {
     let mut client_session = get_session(stream);
     read_messages(context, &mut client_session).ok();
 } 
 
-fn get_session(tcp_stream: &mut TcpStream) -> ClientSession {
+fn get_session(tcp_stream: TcpStream) -> ClientSession {
     ClientSession{
         tcp_stream,
         connected: false,

@@ -5,7 +5,7 @@ use structs::connack::Connack;
 use crate::client_session::{ClientSession, Subscription};
 use crate::context::Context;
 
-pub fn execute_connect<'a>(context: Arc<Mutex<Context<'a>>>, connect: &Connect, client_session: &mut ClientSession) {
+pub fn execute_connect(context: Arc<Mutex<Context>>, connect: &Connect, client_session: &mut ClientSession) {
 
     if client_session.connected {
         // The client already sent a CONNECT packet
@@ -15,14 +15,19 @@ pub fn execute_connect<'a>(context: Arc<Mutex<Context<'a>>>, connect: &Connect, 
     client_session.connected = true;
 
     let client_id = &connect.client_id;
-    
-    let mutex_guard = context.lock();
+    let a = context.as_ref();
+    let b = a.lock();
+    let c = b.ok();
+    let mut d = c.unwrap();
+
+    let option_session = d.get_from_session_map(&client_id);
+    /*let mutex_guard = context.lock();
 
     let mut option_session = None;
     if let Ok(mut context) = mutex_guard  {
         option_session = context.get_from_session_map(&client_id.to_owned());
     }
-
+*/
     //let option_session = mutex_guard.unwrap().get_from_session_map(client_id);
     
     let mut session_present = false;
@@ -43,5 +48,5 @@ pub fn execute_connect<'a>(context: Arc<Mutex<Context<'a>>>, connect: &Connect, 
         return_code: 0
     };
 
-    connack.write_to(client_session.tcp_stream).ok();
+    connack.write_to(&mut client_session.tcp_stream).ok();
 }

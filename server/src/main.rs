@@ -6,15 +6,12 @@ mod context;
 
 use std::collections::HashMap;
 use std::net::TcpListener;
-use std::net::TcpStream;
 use std::sync::Arc;
 use std::sync::Mutex;
 use std::thread;
 
 use context::Context;
-
-use crate::client_session::ClientSession;
-use crate::read_message::read_messages;
+use crate::read_message::{read_messages, read_connect};
 
 fn main() -> Result<(), ()> {
     let address = "0.0.0.0:5123".to_owned();
@@ -30,30 +27,17 @@ fn server_run(address: &str) -> std::io::Result<()> {
 
     for stream in listener.incoming() {
         match stream {
-            Ok(stream) => {
+            Ok(tcp_stream) => {
                 let context_clone = context.clone();
                 thread::spawn(move || {
-                    execute_client(context_clone, stream);
+                    let client_session = read_connect(context_clone.clone(), tcp_stream);
+                    read_messages(context_clone.clone(), client_session).ok();
                 });
             }
             Err(error) => eprintln!("Error when tried to use stream. Error = {:?}", error),
         }
     }
     Ok(())
-}
-
-
-fn execute_client(context: Arc<Mutex<Context>>, stream: TcpStream) {
-    let mut client_session = get_session(stream);
-    read_messages(context, &mut client_session).ok();
-} 
-
-fn get_session(tcp_stream: TcpStream) -> ClientSession {
-    ClientSession{
-        tcp_stream,
-        connected: false,
-        subscriptions: Vec::new(),
-    }
 }
 
 #[cfg(test)]

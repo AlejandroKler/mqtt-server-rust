@@ -28,11 +28,7 @@ pub fn subscribe() -> Subscribe {
 
 pub fn unsubscribe() -> Unsubscribe {
     let mut payload = Vec::new();
-    payload.push(UnsubscribeTopic {
-        topic_filter: "a/b".to_string(),
-    });
-    payload.push(UnsubscribeTopic {
-        topic_filter: "asd/bcd".to_string(),
-    });
-    return Unsubscribe { payload };
+    payload.push(UnsubscribeTopic { topic_filter: "a/b".to_string()});
+    payload.push(UnsubscribeTopic { topic_filter: "asd/bcd".to_string()});
+    return Unsubscribe {payload}
 }

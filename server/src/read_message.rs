@@ -53,12 +53,12 @@ fn handle_pingreq(client_session: &mut ClientSession, _fixed_header: &FixedHeade
     execute_pingreq(&packet, client_session);
 }
 
-fn handle_subscribe(client_session: &mut ClientSession, _fixed_header: &FixedHeader) {
-    let packet = Subscribe::read_from(&mut client_session.tcp_stream).unwrap();
+fn handle_subscribe(client_session: &mut ClientSession, fixed_header: &FixedHeader) {
+    let packet = Subscribe::read_from(client_session.tcp_stream, fixed_header).unwrap();
     println!("Recibió subscribe {:?}", packet);
 }
 
-fn handle_unsubscribe(client_session: &mut ClientSession, _fixed_header: &FixedHeader) {
-    let packet = Unsubscribe::read_from(&mut client_session.tcp_stream).unwrap();
+fn handle_unsubscribe(client_session: &mut ClientSession, fixed_header: &FixedHeader) {
+    let packet = Unsubscribe::read_from(client_session.tcp_stream, fixed_header).unwrap();
     println!("Recibió unsubscribe {:?}", packet);
 }

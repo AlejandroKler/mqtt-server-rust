@@ -1,12 +1,12 @@
 use crate::{fixed_header::FixedHeader, packet_type::SUBSCRIBE_PACKET_TYPE, utils::read_string_from_stream};
 use std::io::{Read, Write};
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct Subscribe {
     pub payload: Vec<SubscribeTopic>,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct SubscribeTopic {
     pub topic_filter: String,
     pub qos: u8,
@@ -17,9 +17,7 @@ impl Subscribe {
         self.write_fixed_header(stream)?;
 
         for subscribe_topic in &self.payload {
-            subscribe_topic
-                .write_to(stream)
-                .expect("Error al leer el protocolo");
+            subscribe_topic.write_to(stream).expect("Error al leer el protocolo");
         }
         Ok(())
     }
@@ -39,25 +37,30 @@ impl Subscribe {
         Ok(())
     }
 
-    pub fn read_from(stream: &mut dyn Read) -> std::io::Result<Subscribe> {
+    pub fn read_from(stream: &mut dyn Read, fixed_header: &FixedHeader) -> std::io::Result<Subscribe> {
         let mut payload: Vec<SubscribeTopic> = Vec::new();
-        payload.push(SubscribeTopic::read_from(stream).unwrap());
+        let mut remaining_length = fixed_header.remaining_length.clone();
+        while remaining_length > 0 {
+            let mut subscribe_topic = SubscribeTopic::read_from(stream).unwrap();
+            remaining_length = remaining_length - subscribe_topic.size() as u32;
+            payload.push(subscribe_topic);
+        }
         Ok(Subscribe { payload })
     }
 }
 
 impl SubscribeTopic {
     pub fn write_to(&self, stream: &mut dyn Write) -> std::io::Result<()> {
+        let mut buf_vector : Vec<&[u8]> = Vec::new();
         let msb = (0 as u8).to_be_bytes(); // Length MSB (0)
         let lsb = (self.topic_filter.as_bytes().len() as u8).to_be_bytes(); // Length LSB (3)
-
-        stream.write(&msb)?;
-        stream.write(&lsb)?;
-
-        stream.write(&self.topic_filter.as_bytes())?;
-
+        let topic = self.topic_filter.as_bytes();
         let qos = (self.qos as u8).to_be_bytes();
-        stream.write(&qos)?;
+
+        stream.write(&msb);
+        stream.write(&lsb);
+        stream.write(&topic);
+        stream.write(&qos);
 
         Ok(())
     }
@@ -74,25 +77,47 @@ impl SubscribeTopic {
         stream.read_exact(&mut buffer)?;
         let qos = u8::from_be_bytes(buffer);
 
-        Ok(SubscribeTopic {
-            topic_filter: topic,
-            qos,
-        })
+        Ok(SubscribeTopic{ topic_filter: topic, qos })
+    }
+
+    pub fn size(&self) -> usize {
+        return self.topic_filter.len() + 3;
     }
 }
 
-pub struct Suback {
-    pub code: Vec<u8>,
-}
+#[cfg(test)]
+mod tests {
 
-impl Suback {
-    pub fn write_to(&self, stream: &mut dyn Write) -> std::io::Result<()> {
-        for codes in &self.code {
-            stream
-                .write(&codes.to_be_bytes())
-                .expect("Error al leer el protocolo");
-            return Ok(());
-        }
-        Ok(())
+    use std::io::Cursor;
+    use crate::fixed_header::FixedHeader;
+    use crate::subscribe::{Subscribe, SubscribeTopic};
+
+    #[test]
+    fn parse() {
+        let mut stream = &mut Cursor::new(Vec::new());
+
+        // Given
+        let fixedHeader = FixedHeader {
+            packet_type: 0,
+            flags: 0,
+            remaining_length: 10
+        };
+
+        let subscribe_topic = SubscribeTopic { topic_filter: "asd/asd".to_string(), qos: 1 };
+
+        let mut subscribe_topic_vector = Vec::new();
+
+        subscribe_topic_vector.push(subscribe_topic);
+
+        let packet = Subscribe { payload: subscribe_topic_vector };
+
+        // When
+        packet.write_to(&mut stream).ok();
+        stream.set_position(0);
+        FixedHeader::read_from(stream).ok();
+        let result = Subscribe::read_from(stream, &fixedHeader).unwrap();
+
+        // Then
+        assert_eq!(packet.payload, result.payload);
     }
 }

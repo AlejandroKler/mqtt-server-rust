@@ -25,7 +25,7 @@ impl Subscribe {
     fn write_fixed_header(&self, stream: &mut dyn Write) -> std::io::Result<()> {
         let mut remaining_length = 2; // Variable header
         for subscribe_topic in &self.payload {
-            remaining_length += 3 + subscribe_topic.topic_filter.len();
+            remaining_length += subscribe_topic.size();
         }
 
         let fixed_header= FixedHeader{
@@ -40,6 +40,7 @@ impl Subscribe {
     pub fn read_from(stream: &mut dyn Read, fixed_header: &FixedHeader) -> std::io::Result<Subscribe> {
         let mut payload: Vec<SubscribeTopic> = Vec::new();
         let mut remaining_length = fixed_header.remaining_length.clone();
+        remaining_length -= 2; // variable header
         while remaining_length > 0 {
             let subscribe_topic = SubscribeTopic::read_from(stream).unwrap();
             remaining_length = remaining_length - subscribe_topic.size() as u32;

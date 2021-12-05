@@ -1,10 +1,9 @@
 mod server_client;
 mod read_message;
 
-use read_message::read_message;
 use std::net::TcpStream;
-use structs::struct_mother::*;
-use crate::server_client::ServerSession;
+use structs::{struct_mother::*};
+use crate::{server_client::ServerSession, read_message::read_messages};
 
 fn main() -> Result<(), ()> {
     let address = "127.0.0.1:5123".to_owned();
@@ -23,13 +22,18 @@ fn client_run(address: &str) -> std::io::Result<()> {
     println!("Enviando: {:?}", protocol);
     protocol.write_to(&mut server_session.tcp_stream).unwrap();
 
-    listen(&mut server_session).ok();
 
-    Ok(())
-}
 
-fn listen(server_session: &mut ServerSession) -> std::io::Result<()> {
-    read_message(server_session)?;
+    let s = subscribe();
+    s.write_to(&mut server_session.tcp_stream)?;
+    println!("Enviando: {:?}", s);
+
+    let p = publish();
+    p.write_to(&mut server_session.tcp_stream)?;
+    println!("Enviando: {:?}", p);
+
+    read_messages(&mut server_session)?;
+
     Ok(())
 }
 

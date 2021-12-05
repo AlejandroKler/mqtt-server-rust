@@ -1,6 +1,8 @@
 mod execute_connect;
 mod client_session;
 mod execute_pingreq;
+mod execute_subscribe;
+mod execute_publish;
 mod read_message;
 mod context;
 

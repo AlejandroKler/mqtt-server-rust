@@ -52,7 +52,7 @@ impl Publish {
         Ok(())
     }
 
-    pub fn read_from(stream: &mut dyn Read, fixed_header: FixedHeader) -> std::io::Result<Publish> {
+    pub fn read_from(stream: &mut dyn Read, fixed_header: &FixedHeader) -> std::io::Result<Publish> {
         let mut buffer = [0u8];
         stream.read_exact(&mut buffer)?;
         stream.read_exact(&mut buffer)?;
@@ -114,7 +114,7 @@ mod tests {
         packet.write_to(&mut stream).ok();
         stream.set_position(0); // Restart cursor position in stream
         FixedHeader::read_from(stream).ok();
-        let result = Publish::read_from(stream, fixed_header).unwrap();
+        let result = Publish::read_from(stream, &fixed_header).unwrap();
 
         // Then
         assert_eq!(packet.dup_flag, result.dup_flag);

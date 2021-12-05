@@ -41,7 +41,7 @@ impl Subscribe {
         let mut payload: Vec<SubscribeTopic> = Vec::new();
         let mut remaining_length = fixed_header.remaining_length.clone();
         while remaining_length > 0 {
-            let mut subscribe_topic = SubscribeTopic::read_from(stream).unwrap();
+            let subscribe_topic = SubscribeTopic::read_from(stream).unwrap();
             remaining_length = remaining_length - subscribe_topic.size() as u32;
             payload.push(subscribe_topic);
         }
@@ -51,16 +51,15 @@ impl Subscribe {
 
 impl SubscribeTopic {
     pub fn write_to(&self, stream: &mut dyn Write) -> std::io::Result<()> {
-        let mut buf_vector : Vec<&[u8]> = Vec::new();
         let msb = (0 as u8).to_be_bytes(); // Length MSB (0)
         let lsb = (self.topic_filter.as_bytes().len() as u8).to_be_bytes(); // Length LSB (3)
         let topic = self.topic_filter.as_bytes();
         let qos = (self.qos as u8).to_be_bytes();
 
-        stream.write(&msb);
-        stream.write(&lsb);
-        stream.write(&topic);
-        stream.write(&qos);
+        stream.write(&msb)?;
+        stream.write(&lsb)?;
+        stream.write(&topic)?;
+        stream.write(&qos)?;
 
         Ok(())
     }
@@ -97,7 +96,7 @@ mod tests {
         let mut stream = &mut Cursor::new(Vec::new());
 
         // Given
-        let fixedHeader = FixedHeader {
+        let fixed_header = FixedHeader {
             packet_type: 0,
             flags: 0,
             remaining_length: 10
@@ -115,7 +114,7 @@ mod tests {
         packet.write_to(&mut stream).ok();
         stream.set_position(0);
         FixedHeader::read_from(stream).ok();
-        let result = Subscribe::read_from(stream, &fixedHeader).unwrap();
+        let result = Subscribe::read_from(stream, &fixed_header).unwrap();
 
         // Then
         assert_eq!(packet.payload, result.payload);

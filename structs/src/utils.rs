@@ -41,7 +41,6 @@ pub fn read_encoded_bytes(stream: &mut dyn Read) -> Vec<u8> {
     return vec;
 }
 
-
-pub fn get_remaining_length(buf_vector: &Vec<&[u8]>) -> u8 {
+/*pub fn get_remaining_length(buf_vector: &Vec<&[u8]>) -> u8 {
     return buf_vector.iter().map(|&v| v.len() as u8).sum()
-}
+}*/

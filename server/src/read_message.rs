@@ -1,4 +1,5 @@
 use structs::{connect::Connect, fixed_header::FixedHeader, packet_type::{CONNECT_PACKET_TYPE, PINGREQ_PACKET_TYPE, SUBSCRIBE_PACKET_TYPE, UNSUBSCRIBE_PACKET_TYPE}, pingreq::Pingreq, subscribe::Subscribe, unsubscribe::Unsubscribe};
+use tracing::info;
 
 use crate::{client_session::ClientSession, execute_connect::execute_connect, execute_pingreq::execute_pingreq};
 
@@ -28,7 +29,7 @@ fn read_one_message(client_session: &mut ClientSession) -> std::io::Result<()> {
 
 fn handle_connect(client_session: &mut ClientSession, fixed_header: &FixedHeader) {
     let connect = Connect::read_from(client_session.tcp_stream, fixed_header).unwrap();
-    println!("Recibió connect {:?}", connect);
+    info!("Recibió connect {:?}", connect);
     execute_connect(&connect, client_session);
 }
 

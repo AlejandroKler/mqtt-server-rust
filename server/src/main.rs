@@ -11,13 +11,29 @@ use std::net::TcpListener;
 use std::sync::Arc;
 use std::sync::Mutex;
 use std::thread;
-
+use tracing::Level;
+use tracing::info;
+use tracing_appender::non_blocking::{NonBlocking, WorkerGuard};
+use tracing_appender::rolling::{RollingFileAppender, Rotation};
+use tracing_subscriber::fmt::TestWriter;
+use tracing_subscriber::FmtSubscriber;
 use context::Context;
+use crate::client_session::ClientSession;
 use crate::read_message::{read_messages, read_connect};
 
+
 fn main() -> Result<(), ()> {
+    let file_appender = tracing_appender::rolling::never("logs", "server.log");
+    let (non_blocking, guard) = tracing_appender::non_blocking(file_appender);
+    let subscriber = FmtSubscriber::builder()
+        .with_max_level(Level::TRACE)
+        .with_writer(non_blocking)
+        .finish();
+    tracing::subscriber::set_global_default(subscriber).expect("Setting default subscriber failed");
+
     let address = "0.0.0.0:5123".to_owned();
-    server_run(&address).expect("No se levantó");
+    info!("Server is running on port 0.0.0.0:5123");
+    server_run(&address).expect("Error trying to run server");
     Ok(())
 }
 

@@ -1,6 +1,7 @@
-use std::{sync::{Arc, Mutex}, net::TcpStream};
 
+use std::{sync::{Arc, Mutex}, net::TcpStream};
 use structs::{connect::Connect, fixed_header::FixedHeader, packet_type::{CONNECT_PACKET_TYPE, PINGREQ_PACKET_TYPE, SUBSCRIBE_PACKET_TYPE, UNSUBSCRIBE_PACKET_TYPE, PUBLISH_PACKET_TYPE}, pingreq::Pingreq, subscribe::Subscribe, unsubscribe::Unsubscribe, publish::Publish};
+use tracing::info;
 
 use crate::{client_session::ClientSession, execute_connect::execute_connect, execute_pingreq::execute_pingreq, context::Context, execute_subscribe::execute_subscribe, execute_publish::execute_publish};
 
@@ -45,7 +46,7 @@ fn read_one_message(context: Arc<Mutex<Context>>, arc_client_session: Arc<Mutex<
 
 fn handle_connect(context: Arc<Mutex<Context>>, mut tcp_stream: TcpStream, fixed_header: &FixedHeader) -> Arc<Mutex<ClientSession>> {
     let connect = Connect::read_from(&mut tcp_stream, fixed_header).unwrap();
-    println!("Recibió {:?}", connect);
+    info!("Recibió connect {:?}", connect);
     return execute_connect(context, &connect, tcp_stream);
 }
 

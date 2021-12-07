@@ -33,7 +33,7 @@ impl Publish {
         buf_vector.push(&self.payload);
 
         for item in buf_vector {
-            stream.write(item);
+            stream.write(item)?;
         }
 
         Ok(())
@@ -52,7 +52,7 @@ impl Publish {
         Ok(())
     }
 
-    pub fn read_from(stream: &mut dyn Read, fixed_header: FixedHeader) -> std::io::Result<Publish> {
+    pub fn read_from(stream: &mut dyn Read, fixed_header: &FixedHeader) -> std::io::Result<Publish> {
         let mut buffer = [0u8];
         stream.read_exact(&mut buffer)?;
         stream.read_exact(&mut buffer)?;
@@ -71,7 +71,7 @@ impl Publish {
 
         let mut payload_buf = vec![0; payload_length.try_into().unwrap()];
         //stream.read_exact(&mut payload_buf)?;
-        stream.read_to_end(&mut payload_buf);
+        stream.read_to_end(&mut payload_buf)?;
         let payload = payload_buf.clone();
 
         Ok(Publish {
@@ -96,7 +96,7 @@ mod tests {
         let mut stream = &mut Cursor::new(Vec::new()); // Create fake stream
 
         // Given
-        let fixedHeader = FixedHeader {
+        let fixed_header = FixedHeader {
             packet_type: 0,
             flags: 0,
             remaining_length: 9
@@ -114,7 +114,7 @@ mod tests {
         packet.write_to(&mut stream).ok();
         stream.set_position(0); // Restart cursor position in stream
         FixedHeader::read_from(stream).ok();
-        let result = Publish::read_from(stream, fixedHeader).unwrap();
+        let result = Publish::read_from(stream, &fixed_header).unwrap();
 
         // Then
         assert_eq!(packet.dup_flag, result.dup_flag);

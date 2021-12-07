@@ -1,5 +1,4 @@
 use std::io::{Read, Write};
-use std::ops::Sub;
 use crate::fixed_header::FixedHeader;
 use crate::packet_type::SUBACK_PACKET_TYPE;
 
@@ -23,7 +22,7 @@ impl Suback {
 
     fn write_fixed_header(&self, stream: &mut dyn Write) -> std::io::Result<()> {
         let mut remaining_length = 2; // Variable header
-        for codes in &self.code {
+        for _ in &self.code {
             remaining_length += 1;
         }
 
@@ -36,9 +35,9 @@ impl Suback {
         Ok(())
     }
 
-    pub fn read_from(stream: &mut dyn Read, fixedHeader: &FixedHeader) -> std::io::Result<(Suback)> {
+    pub fn read_from(stream: &mut dyn Read, fixed_header: &FixedHeader) -> std::io::Result<Suback> {
         let mut suback = Suback { code: vec![] };
-        let mut remaining_length = fixedHeader.remaining_length.clone();
+        let mut remaining_length = fixed_header.remaining_length.clone();
         while remaining_length > 0 {
             let mut buffer = [0u8];
             stream.read_exact(&mut buffer)?;
@@ -58,16 +57,14 @@ mod tests {
 
     use std::io::Cursor;
     use crate::fixed_header::FixedHeader;
-    use crate::publish::Publish;
     use crate::suback::Suback;
-    use crate::unsubscribe::{Unsubscribe, UnsubscribeTopic};
 
     #[test]
     fn parse() {
         let mut stream = &mut Cursor::new(Vec::new());
 
         // Given
-        let fixedHeader = FixedHeader {
+        let fixed_header = FixedHeader {
             packet_type: 0,
             flags: 0,
             remaining_length: 2
@@ -81,7 +78,7 @@ mod tests {
         packet.write_to(&mut stream).ok();
         stream.set_position(0);
         FixedHeader::read_from(stream).ok();
-        let result = Suback::read_from(stream, &fixedHeader).unwrap();
+        let result = Suback::read_from(stream, &fixed_header).unwrap();
 
         // Then
         assert_eq!(packet.code, result.code);

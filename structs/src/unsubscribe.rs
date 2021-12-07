@@ -38,7 +38,7 @@ impl Unsubscribe {
         Ok(())
     }
 
-    pub fn read_from(stream: &mut dyn Read, fixedHeader: &FixedHeader) -> std::io::Result<Unsubscribe> {
+    pub fn read_from(stream: &mut dyn Read, _fixed_header: &FixedHeader) -> std::io::Result<Unsubscribe> {
         let mut payload: Vec<UnsubscribeTopic> = Vec::new();
         payload.push(UnsubscribeTopic::read_from(stream).unwrap());
         Ok(Unsubscribe { payload })
@@ -77,7 +77,6 @@ mod tests {
 
     use std::io::Cursor;
     use crate::fixed_header::FixedHeader;
-    use crate::publish::Publish;
     use crate::unsubscribe::{Unsubscribe, UnsubscribeTopic};
 
     #[test]
@@ -85,18 +84,18 @@ mod tests {
         let mut stream = &mut Cursor::new(Vec::new());
 
         // Given
-        let fixedHeader = FixedHeader {
+        let fixed_header = FixedHeader {
             packet_type: 0,
             flags: 0,
             remaining_length: 100
         };
 
-        let unsubscribeTopic = UnsubscribeTopic {
+        let unsubscribe_topic = UnsubscribeTopic {
             topic_filter: "TOPIC_NAME".to_string()
         };
 
         let mut payload = Vec::new();
-        payload.push(unsubscribeTopic);
+        payload.push(unsubscribe_topic);
 
         let packet = Unsubscribe {
             payload: payload
@@ -106,7 +105,7 @@ mod tests {
         packet.write_to(&mut stream).ok();
         stream.set_position(0);
         FixedHeader::read_from(stream).ok();
-        let result = Unsubscribe::read_from(stream, &fixedHeader).unwrap();
+        let result = Unsubscribe::read_from(stream, &fixed_header).unwrap();
 
         // Then
         assert_eq!(packet.payload, result.payload);

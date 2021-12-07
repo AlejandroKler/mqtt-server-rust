@@ -9,5 +9,5 @@ pub fn execute_pingreq(_connect: &Pingreq, client_session: &mut ClientSession) {
     client_session.tcp_stream.write_all(&byte).expect("Error when tried to send message.");
     let pingresp = Pingresp{};
 
-    pingresp.write_to(client_session.tcp_stream).ok();
+    pingresp.write_to(&mut client_session.tcp_stream).ok();
 }

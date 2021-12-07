@@ -1,16 +1,15 @@
 mod server_client;
 mod read_message;
 
-use read_message::read_message;
 use std::net::TcpStream;
+use structs::{struct_mother::*};
+use crate::{server_client::ServerSession, read_message::read_messages};
 use tracing::Level;
 use tracing_subscriber::FmtSubscriber;
-use structs::struct_mother::*;
-use crate::server_client::ServerSession;
 
 fn main() -> Result<(), ()> {
     let file_appender = tracing_appender::rolling::never("logs", "client.log");
-    let (non_blocking, guard) = tracing_appender::non_blocking(file_appender);
+    let (non_blocking, _guard) = tracing_appender::non_blocking(file_appender);
     let subscriber = FmtSubscriber::builder()
         .with_max_level(Level::TRACE)
         .with_writer(non_blocking)
@@ -33,13 +32,18 @@ fn client_run(address: &str) -> std::io::Result<()> {
     println!("Enviando: {:?}", protocol);
     protocol.write_to(&mut server_session.tcp_stream).unwrap();
 
-    listen(&mut server_session).ok();
 
-    Ok(())
-}
 
-fn listen(server_session: &mut ServerSession) -> std::io::Result<()> {
-    read_message(server_session)?;
+    let s = subscribe();
+    s.write_to(&mut server_session.tcp_stream)?;
+    println!("Enviando: {:?}", s);
+
+    let p = publish();
+    p.write_to(&mut server_session.tcp_stream)?;
+    println!("Enviando: {:?}", p);
+
+    read_messages(&mut server_session)?;
+
     Ok(())
 }
 

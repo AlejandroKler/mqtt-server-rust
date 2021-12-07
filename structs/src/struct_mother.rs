@@ -1,4 +1,5 @@
 use crate::connect::Connect;
+use crate::publish::Publish;
 use crate::subscribe::{Subscribe, SubscribeTopic};
 use crate::unsubscribe::{Unsubscribe, UnsubscribeTopic};
 
@@ -24,6 +25,10 @@ pub fn subscribe() -> Subscribe {
         qos: 1,
     });
     return Subscribe { payload };
+}
+
+pub fn publish() -> Publish {
+    Publish { dup_flag: false, qos: 0, retain_flag: false, topic_name: "a/b".to_string(), payload: Vec::new() }
 }
 
 pub fn unsubscribe() -> Unsubscribe {

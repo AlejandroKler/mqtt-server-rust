@@ -8,6 +8,7 @@ pub mod fixed_header;
 pub mod remaining_length;
 pub mod suback;
 pub mod publish;
+pub mod config;
 
 pub mod struct_mother;
 pub mod packet_type;

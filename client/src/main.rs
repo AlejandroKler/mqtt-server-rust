@@ -2,27 +2,30 @@ mod server_client;
 mod read_message;
 
 use std::net::TcpStream;
-use structs::{struct_mother::*};
-use crate::{server_client::ServerSession, read_message::read_messages};
 use tracing::Level;
+use tracing::info;
 use tracing_subscriber::FmtSubscriber;
+use structs::config::Config;
+use structs::struct_mother::*;
+use crate::read_message::read_messages;
+use crate::server_client::ServerSession;
 
 fn main() -> Result<(), ()> {
-    let file_appender = tracing_appender::rolling::never("logs", "client.log");
-    let (non_blocking, _guard) = tracing_appender::non_blocking(file_appender);
+    let config = Config::get_config().unwrap();
+    let file_appender = tracing_appender::rolling::never("logs", config.logging_file.to_string());
+    let (non_blocking, guard) = tracing_appender::non_blocking(file_appender);
     let subscriber = FmtSubscriber::builder()
         .with_max_level(Level::TRACE)
         .with_writer(non_blocking)
         .finish();
     tracing::subscriber::set_global_default(subscriber).expect("Setting default subscriber failed");
-
-    let address = "127.0.0.1:5123".to_owned();
-    println!("Conectándome a {:?}", address);
-    client_run(&address).unwrap();
+    client_run(&config.port.to_string()).unwrap();
     Ok(())
 }
 
 fn client_run(address: &str) -> std::io::Result<()> {
+    info!("Connected on port {}", address.to_string());
+
     let mut stream = TcpStream::connect(address)?;
 
     let mut server_session = get_session(&mut stream);

@@ -1,25 +1,38 @@
-use std::{net::TcpStream, sync::{Arc, Mutex}};
+use std::net::TcpStream;
 
 #[derive(Debug)]
 pub struct ClientSession {
+    pub client_id: String,
     pub tcp_stream: TcpStream,
-    pub connected: bool, // If already receive a CONNECT packet
+    pub connected: bool, // if stream is connected
+    pub clean_session: bool, // received in CONNECT packet
     pub subscriptions: Vec<Subscription>,
+    pub keep_alive: u16,
+    pub will_retain: bool,
+    pub will_topic: Option<String>,
+    pub will_message: Option<Vec<u8>>,
+    pub will_qos: u8,
 }
 
 impl ClientSession {
 
-    pub fn create(tcp_stream: TcpStream) -> ClientSession {
+    pub fn create(tcp_stream: TcpStream, client_id: String) -> ClientSession {
         ClientSession{
+            client_id,
             tcp_stream,
-            connected: false,
+            connected: true,
+            clean_session: false,
             subscriptions: Vec::new(),
+            keep_alive: 0,
+            will_retain: false,
+            will_topic: None,
+            will_message: None,
+            will_qos: 0,
         }
     }
 
-    pub fn restore_session(arc_other_client_session: Arc<Mutex<ClientSession>>, tcp_stream: TcpStream) -> ClientSession {
-        let other_client_session = arc_other_client_session.as_ref().lock().ok().unwrap();
-        let mut new = ClientSession::create(tcp_stream);
+    pub fn restore_session(other_client_session: &ClientSession, tcp_stream: TcpStream, client_id: String) -> ClientSession {
+        let mut new = ClientSession::create(tcp_stream, client_id);
         for subscription in &other_client_session.subscriptions {
             new.subscriptions.push(Subscription { topic: subscription.topic.to_owned(), qos: subscription.qos });   
         }

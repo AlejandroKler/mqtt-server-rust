@@ -6,15 +6,16 @@ use std::io::{Read, Write};
 #[derive(Debug)]
 pub struct Connect {
     pub protocol: String,
+    pub protocol_level: u8,
     pub username: Option<String>,
     pub password: Option<Vec<u8>>,
-    pub will_retain: bool,
-    pub qos: u8,
     pub clean_session: bool,
     pub keep_alive: u16,
     pub client_id: String,
+    pub will_retain: bool,
     pub will_topic: Option<String>,
     pub will_message: Option<Vec<u8>>,
+    pub qos: u8,
 }
 
 impl Connect {
@@ -120,10 +121,7 @@ impl Connect {
         let protocol = protocol_str.to_owned();
 
         stream.read_exact(&mut buffer)?;
-        let level = u8::from_be_bytes(buffer);
-        if level != 4 {
-            // TODO close connection
-        }
+        let protocol_level = u8::from_be_bytes(buffer);
 
         let mut buffer = [0u8];
         stream.read_exact(&mut buffer)?;
@@ -164,6 +162,7 @@ impl Connect {
 
         let connect = Connect {
             protocol,
+            protocol_level,
             username,
             password,
             will_retain,
@@ -191,6 +190,7 @@ mod tests {
         // Given
         let packet = Connect {
             protocol: "MQTT".to_owned(),
+            protocol_level: 4,
             username: Some("user_name".to_owned()),
             password: Some([4u8, 3u8, 2u8, 1u8].to_vec()),
             will_retain: true,
@@ -211,6 +211,7 @@ mod tests {
 
         // Then
         assert_eq!(packet.protocol, result.protocol);
+        assert_eq!(packet.protocol_level, result.protocol_level);
         assert_eq!(packet.username, result.username);
         assert_eq!(packet.password, result.password);
         assert_eq!(packet.will_retain, result.will_retain);

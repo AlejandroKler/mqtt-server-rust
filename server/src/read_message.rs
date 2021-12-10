@@ -9,7 +9,10 @@ use crate::{client_session::ClientSession, execute_connect::execute_connect, exe
 pub fn read_messages(context: Arc<Mutex<Context>>, client_session: Arc<Mutex<ClientSession>>) -> std::io::Result<()> {
     loop {
         if read_one_message(context.clone(), client_session.clone()).is_err() {
-            println!("Fin lectura de stream");
+            let mut lock = client_session.lock();
+            let session = lock.as_deref_mut().ok().unwrap();
+            session.connected = false;
+            info!("Disconnected client {}", session.client_id);
             break;
         }
     }

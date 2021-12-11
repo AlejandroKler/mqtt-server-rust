@@ -1,4 +1,5 @@
-use structs::{connack::Connack, fixed_header::FixedHeader, packet_type::{CONNACK_PACKET_TYPE, PUBLISH_PACKET_TYPE}, publish::Publish};
+use structs::{connack::Connack, fixed_header::FixedHeader, packet_type::{CONNACK_PACKET_TYPE, PUBLISH_PACKET_TYPE, PUBACK_PACKET_TYPE}, publish::Publish};
+use structs::puback::Puback;
 
 use crate::server_client::ServerSession;
 
@@ -19,6 +20,7 @@ pub fn read_one_message(server_session: &mut ServerSession) -> std::io::Result<(
 
     match fixed_header.packet_type {
         CONNACK_PACKET_TYPE => handle_connack(server_session, &fixed_header),
+        PUBACK_PACKET_TYPE => handle_puback(server_session),
         PUBLISH_PACKET_TYPE => handle_publish(server_session, &fixed_header),
         _ => {}
     }
@@ -36,4 +38,9 @@ fn handle_publish(server_session: &mut ServerSession, fixed_header: &FixedHeader
     let packet = Publish::read_from(server_session.tcp_stream, fixed_header).unwrap();
     println!("Recibió {:?}", packet);
     //execute_connack(&packet, client_session);
+}
+
+fn handle_puback(server_session: &mut ServerSession) {
+    let packet = Puback::read_from(server_session.tcp_stream).unwrap();
+    println!("Recibió {:?}", packet);
 }

@@ -1,2 +1,0 @@
-[2m2021-12-07T22:01:37.836053Z[0m [32m INFO[0m [2mserver[0m[2m:[0m Server running on port 0.0.0.0:5123
-[2m2021-12-07T22:01:42.168094Z[0m [32m INFO[0m [2mserver::read_message[0m[2m:[0m Recibió connect Connect { protocol: "MQTT", username: None, password: Some([1, 2, 3, 4]), will_retain: true, qos: 1, clean_session: true, keep_alive: 120, client_id: "random_client_id", will_topic: Some("will-topic"), will_message: Some([12, 14]) }

@@ -29,7 +29,15 @@ pub fn subscribe() -> Subscribe {
 }
 
 pub fn publish() -> Publish {
-    Publish { dup_flag: false, qos: 0, retain_flag: false, topic_name: "a/b".to_string(), payload: [3u8, 5u8].to_vec() }
+    Publish {
+        dup_flag: false,
+        qos: 0,
+        retain_flag: false,
+        topic_name: "a/b".to_string(),
+        packet_identifier_msb: 0,
+        packet_identifier_lsb: 10,
+        payload: vec![1]
+    }
 }
 
 pub fn unsubscribe() -> Unsubscribe {

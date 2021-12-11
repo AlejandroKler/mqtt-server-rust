@@ -9,6 +9,8 @@ pub struct Publish {
     pub qos: u8,
     pub retain_flag: bool,
     pub topic_name: String,
+    pub packet_identifier_msb : u8,
+    pub packet_identifier_lsb : u8,
     pub payload: Vec<u8>,
 }
 
@@ -27,7 +29,6 @@ impl Publish {
         buf_vector.push(&msb);
         buf_vector.push(&lsb);
         buf_vector.push(topic);
-        buf_vector.push(&qos);
         buf_vector.push(&msb_packet_identifier);
         buf_vector.push(&lsb_packet_identifier);
         buf_vector.push(&self.payload);
@@ -41,11 +42,22 @@ impl Publish {
 
     fn write_fixed_header(&self, stream: &mut dyn Write) -> std::io::Result<()> {
         let mut remaining_length = 2; // Variable header
-        remaining_length = remaining_length + self.topic_name.len() + self.payload.len() + 5;
+        remaining_length = remaining_length + self.topic_name.len() + self.payload.len() + 4;
+
+        let mut flags = 0 as u8;
+        if self.dup_flag {
+            flags = flags + 8;
+        }
+        if self.retain_flag {
+            flags = flags + 1;
+        }
+        if self.qos == 1 {
+            flags = flags + 2;
+        }
 
         let fixed_header= FixedHeader{
             packet_type: PUBLISH_PACKET_TYPE,
-            flags: 0,
+            flags: flags,
             remaining_length: remaining_length as u32,
         };
         fixed_header.write_to(stream)?;
@@ -53,6 +65,12 @@ impl Publish {
     }
 
     pub fn read_from(stream: &mut dyn Read, fixed_header: &FixedHeader) -> std::io::Result<Publish> {
+        let byte = fixed_header.flags as u8;
+
+        let dup_flag = (byte >> 3) != 0;
+        let qos = (byte << 5) >> 6;
+        let retain = ((byte << 7) >> 7) != 0;
+
         let mut buffer = [0u8];
         stream.read_exact(&mut buffer)?;
         stream.read_exact(&mut buffer)?;
@@ -62,24 +80,27 @@ impl Publish {
         let topic = read_string_from_stream(stream, topic_length);
 
         stream.read_exact(&mut buffer)?;
-        let qos = u8::from_be_bytes(buffer);
-
+        let packet_identifier_msb = u8::from_be_bytes(buffer);
         stream.read_exact(&mut buffer)?;
-        stream.read_exact(&mut buffer)?;
+        let packet_identifier_lsb = u8::from_be_bytes(buffer);
 
-        let payload_length = fixed_header.remaining_length - topic_length as u32 - 5;
+        let payload_length = fixed_header.remaining_length - topic_length as u32 - 6;
 
-        let mut payload_buf = vec![0; payload_length.try_into().unwrap()];
-        //stream.read_exact(&mut payload_buf)?;
-        stream.read_to_end(&mut payload_buf)?;
-        let payload = payload_buf.clone();
+        let mut payload_buf = Vec::new();
+        for _ in 0..payload_length {
+            stream.read_exact(&mut buffer)?;
+            let value = u8::from_be_bytes(buffer);
+            payload_buf.push(value);
+        }
 
         Ok(Publish {
-            dup_flag: true,
+            dup_flag: dup_flag,
             qos: qos,
-            retain_flag: false,
+            retain_flag: retain,
             topic_name: topic,
-            payload: payload
+            packet_identifier_msb: packet_identifier_msb,
+            packet_identifier_lsb: packet_identifier_lsb,
+            payload: payload_buf
         })
     }
 }
@@ -95,19 +116,21 @@ mod tests {
     fn parse() {
         let mut stream = &mut Cursor::new(Vec::new()); // Create fake stream
 
-        // Given
-        let fixed_header = FixedHeader {
-            packet_type: 0,
-            flags: 0,
-            remaining_length: 9
-        };
-
         let packet = Publish {
             dup_flag: true,
             qos: 1,
             retain_flag: false,
             topic_name: "test".to_string(),
-            payload: vec![1]
+            packet_identifier_msb: 0,
+            packet_identifier_lsb: 10,
+            payload: vec![1, 2, 3]
+        };
+
+        // Given
+        let fixed_header = FixedHeader {
+            packet_type: 0,
+            flags: 10,
+            remaining_length: (2 + packet.topic_name.len() + 4 + packet.payload.len()) as u32 // header + topic + bytes + payload
         };
 
         // When

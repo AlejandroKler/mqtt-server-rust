@@ -5,6 +5,7 @@ mod execute_pingreq;
 mod execute_publish;
 mod execute_connect;
 mod execute_subscribe;
+mod wildcard;
 
 use std::collections::HashMap;
 use std::io::Read;

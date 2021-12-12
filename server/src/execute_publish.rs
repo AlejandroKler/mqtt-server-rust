@@ -4,6 +4,8 @@ use structs::puback::Puback;
 use structs::publish::Publish;
 
 use crate::{client_session::ClientSession, context::Context};
+use crate::wildcard;
+use crate::wildcard::{topic_match};
 
 
 pub fn execute_publish(context: Arc<Mutex<Context>>, publish: &Publish, client_session: &mut ClientSession) {
@@ -49,8 +51,4 @@ fn iterate_subscriptions_and_send(client_session: &mut ClientSession, topic: Str
             break; // Only dispatch one message per client.
         }
     }
-}
-
-fn topic_match(topic_name: &String, topic_regex: &String) -> bool {
-    return *topic_name == *topic_regex;
 }

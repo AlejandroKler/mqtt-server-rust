@@ -13,12 +13,13 @@ pub fn execute_publish(context: Arc<Mutex<Context>>, publish: &Publish, client_s
 
     let mutex = context.as_ref().lock().ok().unwrap();
     let message = Publish {
-        dup_flag: false, qos: 0,
-        retain_flag: false,
+        dup_flag: publish.dup_flag,
+        qos: publish.qos,
+        retain_flag: publish.retain_flag,
         topic_name: topic.clone(),
         payload: publish.payload.clone(),
-        packet_identifier_msb: 0,
-        packet_identifier_lsb: 10
+        packet_identifier_msb: publish.packet_identifier_msb,
+        packet_identifier_lsb: publish.packet_identifier_lsb
     };
 
     for (client_id, arc_other_client_session) in &mutex.session_map {
@@ -37,8 +38,9 @@ pub fn execute_publish(context: Arc<Mutex<Context>>, publish: &Publish, client_s
     };
 
     // Send puback response
-    puback.write_to(&mut client_session.tcp_stream).ok();
-
+    if publish.qos == 1 {
+        puback.write_to(&mut client_session.tcp_stream).ok();
+    }
 }
 
 fn iterate_subscriptions_and_send(client_session: &mut ClientSession, topic: String, message: &Publish) {

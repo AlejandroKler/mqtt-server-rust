@@ -10,6 +10,7 @@ pub mod suback;
 pub mod publish;
 pub mod config;
 pub mod puback;
+pub mod authenticated_map;
 
 pub mod struct_mother;
 pub mod packet_type;

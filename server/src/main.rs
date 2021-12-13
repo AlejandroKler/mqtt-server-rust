@@ -12,6 +12,7 @@ use std::io::Read;
 use std::net::{TcpListener};
 use std::sync::{Arc, Mutex};
 use std::thread;
+use structs::authenticated_map::get_authenticated_map;
 use tracing::Level;
 use tracing::info;
 use tracing_subscriber::FmtSubscriber;
@@ -39,7 +40,11 @@ fn main() -> Result<(), ()> {
 fn server_run(address: &str) -> std::io::Result<()> {
     info!("Server running on port {}", address.to_string());
     let listener = TcpListener::bind(address)?;
-    let context = Arc::new(Mutex::new(Context{session_map: HashMap::new()}));
+    let authenticated_map = get_authenticated_map();
+    let context = Arc::new(Mutex::new(Context {
+        session_map: HashMap::new(),
+        authentication_map: authenticated_map
+    }));
 
     for stream in listener.incoming() {
         match stream {

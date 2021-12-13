@@ -1,4 +1,4 @@
-use std::net::TcpStream;
+use std::net::{Shutdown, TcpStream};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use structs::connect::Connect;
@@ -6,8 +6,20 @@ use structs::connack::Connack;
 use uuid::Uuid;
 use crate::client_session::ClientSession;
 use crate::context::Context;
+use tracing::info;
+
 
 pub fn execute_connect(context: Arc<Mutex<Context>>, connect: &Connect, tcp_stream: TcpStream) -> Arc<Mutex<ClientSession>> {
+
+    let mut mutex = context.as_ref().lock().ok().unwrap();
+    if mutex.authentication_map.contains_key(connect.username.as_ref().unwrap()) {
+        info!("El usuario está autenticado.");
+        //TODO verificar contraseña (por qué es un vector de bytes?)
+    } else {
+        //TODO cortar la conexión cuando el usuario no está autenticado
+        info!("El usuario no está autenticado.");
+        tcp_stream.shutdown(Shutdown::Both);
+    }
 
     let mut client_id = connect.client_id.clone();
     let mut clean_session = connect.clean_session;
@@ -16,7 +28,6 @@ pub fn execute_connect(context: Arc<Mutex<Context>>, connect: &Connect, tcp_stre
         client_id = Uuid::new_v4().to_string();
     }
 
-    let mut mutex = context.as_ref().lock().ok().unwrap();
     let (new_client_session, session_present) = manage_session(&mut mutex, &client_id, clean_session, tcp_stream);
 
     // Update context map

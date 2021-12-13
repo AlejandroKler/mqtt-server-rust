@@ -8,7 +8,6 @@ mod execute_subscribe;
 mod wildcard;
 
 use std::collections::HashMap;
-use std::io::Read;
 use std::net::{TcpListener};
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -17,15 +16,13 @@ use tracing::Level;
 use tracing::info;
 use tracing_subscriber::FmtSubscriber;
 use structs::config::Config;
-use structs::subscribe::Subscribe;
-use structs::connect::Connect;
 use crate::context::Context;
 use crate::read_message::{read_connect, read_messages};
 
 fn main() -> Result<(), ()> {
     let config = Config::get_config().unwrap();
     let file_appender = tracing_appender::rolling::never("logs", config.logging_file.to_string());
-    let (non_blocking, guard) = tracing_appender::non_blocking(file_appender);
+    let (non_blocking, _guard) = tracing_appender::non_blocking(file_appender);
     let subscriber = FmtSubscriber::builder()
         .with_max_level(Level::TRACE)
         .with_writer(non_blocking)

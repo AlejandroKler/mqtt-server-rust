@@ -4,7 +4,6 @@ use structs::puback::Puback;
 use structs::publish::Publish;
 
 use crate::{client_session::ClientSession, context::Context};
-use crate::wildcard;
 use crate::wildcard::{topic_match};
 
 

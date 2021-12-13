@@ -1,4 +1,4 @@
-use std::net::{Shutdown, TcpStream};
+use std::net::{TcpStream};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use structs::connect::Connect;
@@ -18,7 +18,6 @@ pub fn execute_connect(context: Arc<Mutex<Context>>, connect: &Connect, tcp_stre
     } else {
         //TODO cortar la conexión cuando el usuario no está autenticado
         info!("El usuario no está autenticado.");
-        tcp_stream.shutdown(Shutdown::Both);
     }
 
     let mut client_id = connect.client_id.clone();

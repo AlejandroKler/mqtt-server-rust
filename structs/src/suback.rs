@@ -2,6 +2,7 @@ use std::io::{Read, Write};
 use crate::fixed_header::FixedHeader;
 use crate::packet_type::SUBACK_PACKET_TYPE;
 
+#[derive(Debug, PartialEq)]
 pub struct Suback {
     pub code: Vec<u8>
 }
@@ -38,6 +39,7 @@ impl Suback {
     pub fn read_from(stream: &mut dyn Read, fixed_header: &FixedHeader) -> std::io::Result<Suback> {
         let mut suback = Suback { code: vec![] };
         let mut remaining_length = fixed_header.remaining_length.clone();
+        remaining_length = remaining_length - 2 as u32;
         while remaining_length > 0 {
             let mut buffer = [0u8];
             stream.read_exact(&mut buffer)?;
@@ -67,7 +69,7 @@ mod tests {
         let fixed_header = FixedHeader {
             packet_type: 0,
             flags: 0,
-            remaining_length: 2
+            remaining_length: 4
         };
 
         let packet = Suback {

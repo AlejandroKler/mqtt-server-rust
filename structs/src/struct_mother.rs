@@ -7,7 +7,7 @@ pub fn connect() -> Connect {
     return Connect {
         protocol: "MQTT".to_owned(),
         protocol_level: 4,
-        username: None,
+        username: Some("username".to_string()),
         password: Some([1u8, 2u8, 3u8, 4u8].to_vec()),
         will_retain: true,
         qos: 1,

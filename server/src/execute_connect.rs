@@ -1,4 +1,4 @@
-use std::net::TcpStream;
+use std::net::{TcpStream};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use structs::connect::Connect;
@@ -27,7 +27,6 @@ pub fn execute_connect(context: Arc<Mutex<Context>>, connect: &Connect, tcp_stre
         client_id = Uuid::new_v4().to_string();
     }
 
-    //let mut mutex = context.as_ref().lock().ok().unwrap();
     let (new_client_session, session_present) = manage_session(&mut mutex, &client_id, clean_session, tcp_stream);
 
     // Update context map

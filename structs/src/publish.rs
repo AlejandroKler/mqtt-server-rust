@@ -22,7 +22,7 @@ impl Publish {
         let msb = (0 as u8).to_be_bytes(); // Length MSB (0)
         let lsb = (self.topic_name.as_bytes().len() as u8).to_be_bytes(); // Length LSB (3)
         let topic = self.topic_name.as_bytes();
-        let qos = (self.qos as u8).to_be_bytes();
+        let _qos = (self.qos as u8).to_be_bytes();
         let msb_packet_identifier = (0 as u8).to_be_bytes(); // Length MSB (0)
         let lsb_packet_identifier = (10 as u8).to_be_bytes(); // Length LSB (3)
 

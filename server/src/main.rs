@@ -48,8 +48,11 @@ fn server_run(address: &str) -> std::io::Result<()> {
             Ok(tcp_stream) => {
                 let context_clone = context.clone();
                 thread::spawn(move || {
-                    let client_session = read_connect(context_clone.clone(), tcp_stream);
-                    read_messages(context_clone.clone(), client_session).ok();
+                    if let Ok(client_session) = read_connect(context_clone.clone(), tcp_stream) {
+                        read_messages(context_clone.clone(), client_session).ok();    
+                    } else {
+                        println!("fallo connect");
+                    }                
                 });
             }
             Err(error) => eprintln!("Error when tried to use stream. Error = {:?}", error),

@@ -3,11 +3,15 @@ mod read_message;
 mod menu;
 
 use std::net::TcpStream;
+use std::sync::Arc;
+use std::sync::Mutex;
+use std::thread;
 use tracing::Level;
 use tracing::info;
 use tracing_subscriber::FmtSubscriber;
 use structs::config::Config;
 use crate::menu::menu_start;
+use crate::read_message::read_messages;
 use crate::server_client::ServerSession;
 
 fn main() -> Result<(), ()> {
@@ -26,16 +30,23 @@ fn main() -> Result<(), ()> {
 fn client_run(address: &str) -> std::io::Result<()> {
     info!("Connected on port {}", address.to_string());
 
-    let mut stream = TcpStream::connect(address)?;
+    let stream = TcpStream::connect(address)?;
 
-    let mut server_session = get_session(&mut stream);
+    let server_session = get_session(stream);
 
-    menu_start(&mut server_session)?;
+    let arch = Arc::new(Mutex::new(server_session));
 
+    let clone = arch.clone();
+    thread::spawn(move || {
+        menu_start(clone).ok();
+    });
+
+    read_messages(arch.clone())?;
+    
     Ok(())
 }
 
-fn get_session(tcp_stream: &mut TcpStream) -> ServerSession {
+fn get_session(tcp_stream: TcpStream) -> ServerSession {
     ServerSession{
         tcp_stream,
     }

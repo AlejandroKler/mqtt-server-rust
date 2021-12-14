@@ -1,12 +1,12 @@
 use std::io::{stdin,stdout,Write};
 use std::str::FromStr;
+use std::sync::{Arc, Mutex};
 use structs::connect::Connect;
 use structs::publish::Publish;
 use structs::subscribe::{Subscribe, SubscribeTopic};
-use crate::read_message::read_messages;
 use crate::server_client::ServerSession;
 
-pub fn menu_start(server_session: &mut ServerSession) -> std::io::Result<()> {
+pub fn menu_start(server_session: Arc<Mutex<ServerSession>>) -> std::io::Result<()> {
     loop {
         let mut input = String::new();
         println!("1- Connect \n2- Subscribe \n3- Publish\n9- Exit");
@@ -14,9 +14,9 @@ pub fn menu_start(server_session: &mut ServerSession) -> std::io::Result<()> {
         stdin().read_line(&mut input).expect("Did not enter a correct string");
 
         match input.trim() {
-            "1" => send_connect(server_session)?,
-            "2" => send_subscribe(server_session)?,
-            "3" => send_publish(server_session)?,
+            "1" => send_connect(server_session.clone())?,
+            "2" => send_subscribe(server_session.clone())?,
+            "3" => send_publish(server_session.clone())?,
             "9" => break,
             _ => {println!("Wrong code")}
         }
@@ -25,7 +25,7 @@ pub fn menu_start(server_session: &mut ServerSession) -> std::io::Result<()> {
     Ok(())
 }
 
-fn send_publish(mut server_session: &mut ServerSession) -> std::io::Result<()> {
+fn send_publish(server_session: Arc<Mutex<ServerSession>>) -> std::io::Result<()> {
     let topic_name = get_string_stdin_line("Ingrese el nombre del tópico: ");
     let dup_flag = get_bool_stdin_line("Ingrese el dup flag: ");
     let qos = u8::from_str(get_string_stdin_line("Ingrese el nivel de QoS: ").trim()).unwrap();
@@ -42,18 +42,18 @@ fn send_publish(mut server_session: &mut ServerSession) -> std::io::Result<()> {
         payload
     };
 
-    publish.write_to(&mut server_session.tcp_stream)?;
-    read_messages(&mut server_session)?;
+    let mut mutex = server_session.as_ref().lock().ok().unwrap();
+    publish.write_to(&mut mutex.tcp_stream)?;
 
     Ok(())
 }
 
-fn send_connect(mut server_session: &mut ServerSession) -> std::io::Result<()> {
+fn send_connect(server_session: Arc<Mutex<ServerSession>>) -> std::io::Result<()> {
+    let client_id = get_string_stdin_line("Client id: ");
     let username = get_string_stdin_line("Username: ");
     let password = get_string_stdin_line("Password: ");
     let clean_session = get_bool_stdin_line("Clean session: ");
     let keep_alive = u16::from_str(get_string_stdin_line("Keep alive: ").trim()).unwrap();
-    let client_id = get_string_stdin_line("Client id: ");
     let will_retain = get_bool_stdin_line("Will retain: ");
     let will_topic = get_string_stdin_line("Will topic: ");
     let will_message = get_string_stdin_line("Will message: ");
@@ -74,15 +74,14 @@ fn send_connect(mut server_session: &mut ServerSession) -> std::io::Result<()> {
         qos
     };
 
-    connect.write_to(&mut server_session.tcp_stream)?;
-
-    read_messages(&mut server_session)?;
+    let mut mutex = server_session.as_ref().lock().ok().unwrap();
+    connect.write_to(&mut mutex.tcp_stream)?;
 
     Ok(())
 }
 
 
-fn send_subscribe(mut server_session: &mut ServerSession) -> std::io::Result<()> {
+fn send_subscribe(server_session: Arc<Mutex<ServerSession>>) -> std::io::Result<()> {
     let mut subscribe_topics = Vec::new();
 
     let topic_name = get_string_stdin_line("Ingresá el nombre del tópico: ");
@@ -103,8 +102,8 @@ fn send_subscribe(mut server_session: &mut ServerSession) -> std::io::Result<()>
         payload: subscribe_topics
     };
 
-    subscribe.write_to(&mut server_session.tcp_stream)?;
-    read_messages(&mut server_session)?;
+    let mut mutex = server_session.as_ref().lock().ok().unwrap();
+    subscribe.write_to(&mut mutex.tcp_stream)?;
 
     Ok(())
 }

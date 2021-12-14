@@ -9,7 +9,7 @@ use crate::context::Context;
 use tracing::info;
 
 
-pub fn execute_connect(context: Arc<Mutex<Context>>, connect: &Connect, tcp_stream: TcpStream) -> Arc<Mutex<ClientSession>> {
+pub fn execute_connect(context: Arc<Mutex<Context>>, connect: &Connect, tcp_stream: TcpStream) -> std::io::Result<Arc<Mutex<ClientSession>>> {
 
     let mut mutex = context.as_ref().lock().ok().unwrap();
     if mutex.authentication_map.contains_key(connect.username.as_ref().unwrap()) {
@@ -56,7 +56,7 @@ pub fn execute_connect(context: Arc<Mutex<Context>>, connect: &Connect, tcp_stre
     // Send connack response
     connack.write_to(&mut client_session.tcp_stream).ok();
     
-    return arc;
+    return Ok(arc);
 }
 
 fn manage_session(mutex: &mut MutexGuard<Context>, client_id: &String, connect_clean_session: bool, tcp_stream: TcpStream) -> (ClientSession, bool) {

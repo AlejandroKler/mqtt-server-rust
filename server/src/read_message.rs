@@ -1,5 +1,5 @@
 
-use std::{sync::{Arc, Mutex}, net::TcpStream};
+use std::{sync::{Arc, Mutex}, net::TcpStream, time::Duration};
 use structs::{connect::Connect, fixed_header::FixedHeader, packet_type::{CONNECT_PACKET_TYPE, PINGREQ_PACKET_TYPE, SUBSCRIBE_PACKET_TYPE, UNSUBSCRIBE_PACKET_TYPE, PUBLISH_PACKET_TYPE}, pingreq::Pingreq, subscribe::Subscribe, unsubscribe::Unsubscribe, publish::Publish};
 use tracing::info;
 
@@ -8,19 +8,28 @@ use crate::{client_session::ClientSession, execute_connect::execute_connect, exe
 
 pub fn read_messages(context: Arc<Mutex<Context>>, client_session: Arc<Mutex<ClientSession>>) -> std::io::Result<()> {
     loop {
-        if read_one_message(context.clone(), client_session.clone()).is_err() {
-            let mut lock = client_session.lock();
-            let session = lock.as_deref_mut().ok().unwrap();
-            session.connected = false;
-            info!("Disconnected client {}", session.client_id);
-            break;
+        if there_are_messages(client_session.clone()) {
+            if read_one_message(context.clone(), client_session.clone()).is_err() {
+                let mut lock = client_session.lock();
+                let session = lock.as_deref_mut().ok().unwrap();
+                session.connected = false;
+                info!("Disconnected client {}", session.client_id);
+                break;
+            }   
         }
     }
     Ok(())
 }
 
-pub fn read_connect(context: Arc<Mutex<Context>>, mut tcp_stream: TcpStream) -> Arc<Mutex<ClientSession>> {
-    let fixed_header = FixedHeader::read_from(&mut tcp_stream).unwrap();
+pub fn read_connect(context: Arc<Mutex<Context>>, mut tcp_stream: TcpStream) -> std::io::Result<Arc<Mutex<ClientSession>>> {
+
+    loop {
+        if there_are_messages_stream(&tcp_stream) { 
+            break;
+        }
+    }
+
+    let fixed_header = FixedHeader::read_from(&mut tcp_stream)?;
 
     match fixed_header.packet_type {
         CONNECT_PACKET_TYPE => {
@@ -34,6 +43,7 @@ pub fn read_connect(context: Arc<Mutex<Context>>, mut tcp_stream: TcpStream) -> 
 fn read_one_message(context: Arc<Mutex<Context>>, arc_client_session: Arc<Mutex<ClientSession>>) -> std::io::Result<()> {
 
     let mut client_session = arc_client_session.as_ref().lock().ok().unwrap();
+
     let fixed_header = FixedHeader::read_from(&mut client_session.tcp_stream)?;
 
     match fixed_header.packet_type {
@@ -47,7 +57,23 @@ fn read_one_message(context: Arc<Mutex<Context>>, arc_client_session: Arc<Mutex<
     Ok(())
 }
 
-fn handle_connect(context: Arc<Mutex<Context>>, mut tcp_stream: TcpStream, fixed_header: &FixedHeader) -> Arc<Mutex<ClientSession>> {
+fn there_are_messages(arc_client_session: Arc<Mutex<ClientSession>>) -> bool {
+    let client_session = arc_client_session.as_ref().lock().ok().unwrap();
+    return there_are_messages_stream(&client_session.tcp_stream);
+}
+
+fn there_are_messages_stream(tcp_stream: &TcpStream) -> bool {
+    tcp_stream.set_read_timeout(Some(Duration::new(0 , 100))).ok();
+    let mut buf = [0u8; 1];
+    let peek = tcp_stream.peek(&mut buf);
+    if peek.is_err() {
+        return false;
+    }
+    tcp_stream.set_read_timeout(None).ok();
+    return peek.unwrap() != 0;
+}
+
+fn handle_connect(context: Arc<Mutex<Context>>, mut tcp_stream: TcpStream, fixed_header: &FixedHeader) -> std::io::Result<Arc<Mutex<ClientSession>>> {
     let connect = Connect::read_from(&mut tcp_stream, fixed_header).unwrap();
     info!("Recibió connect {:?}", connect);
     return execute_connect(context, &connect, tcp_stream);

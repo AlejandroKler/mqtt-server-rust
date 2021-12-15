@@ -25,7 +25,7 @@ pub fn subscribe() -> Subscribe {
         topic_filter: "a/b".to_string(),
         qos: 1,
     });
-    return Subscribe { payload };
+    return Subscribe { payload, packet_identifier_msb: 0, packet_identifier_lsb: 10 };
 }
 
 pub fn publish() -> Publish {

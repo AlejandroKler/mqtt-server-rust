@@ -20,11 +20,10 @@ impl Publish {
 
         let mut buf_vector : Vec<&[u8]> = Vec::new();
         let msb = (0 as u8).to_be_bytes(); // Length MSB (0)
-        let lsb = (self.topic_name.as_bytes().len() as u8).to_be_bytes(); // Length LSB (3)
+        let lsb = (self.topic_name.len() as u8).to_be_bytes(); // Length LSB (3)
         let topic = self.topic_name.as_bytes();
-        let _qos = (self.qos as u8).to_be_bytes();
-        let msb_packet_identifier = (0 as u8).to_be_bytes(); // Length MSB (0)
-        let lsb_packet_identifier = (10 as u8).to_be_bytes(); // Length LSB (3)
+        let msb_packet_identifier = (self.packet_identifier_msb).to_be_bytes(); // Length MSB (0)
+        let lsb_packet_identifier = (self.packet_identifier_lsb).to_be_bytes(); // Length LSB (3)
 
         buf_vector.push(&msb);
         buf_vector.push(&lsb);
@@ -41,8 +40,7 @@ impl Publish {
     }
 
     fn write_fixed_header(&self, stream: &mut dyn Write) -> std::io::Result<()> {
-        let mut remaining_length = 2; // Variable header
-        remaining_length = remaining_length + self.topic_name.len() + self.payload.len() + 4;
+        let remaining_length = self.topic_name.len() + self.payload.len() + 4; // This is the length of variable header plus the length of the payload.
 
         let mut flags = 0 as u8;
         if self.dup_flag {
@@ -84,14 +82,11 @@ impl Publish {
         stream.read_exact(&mut buffer)?;
         let packet_identifier_lsb = u8::from_be_bytes(buffer);
 
-        let payload_length = fixed_header.remaining_length - topic_length as u32 - 6;
+        let payload_length = fixed_header.remaining_length - topic_length as u32 - 4;
 
-        let mut payload_buf = Vec::new();
-        for _ in 0..payload_length {
-            stream.read_exact(&mut buffer)?;
-            let value = u8::from_be_bytes(buffer);
-            payload_buf.push(value);
-        }
+        let mut payload_buf = vec![0; payload_length.try_into().unwrap()];
+        stream.read_exact(&mut payload_buf)?;
+        let payload = payload_buf.clone();
 
         Ok(Publish {
             dup_flag: dup_flag,
@@ -100,7 +95,7 @@ impl Publish {
             topic_name: topic,
             packet_identifier_msb: packet_identifier_msb,
             packet_identifier_lsb: packet_identifier_lsb,
-            payload: payload_buf
+            payload: payload
         })
     }
 }
@@ -120,17 +115,17 @@ mod tests {
             dup_flag: true,
             qos: 1,
             retain_flag: false,
-            topic_name: "test".to_string(),
+            topic_name: "test/topic".to_string(),
             packet_identifier_msb: 0,
             packet_identifier_lsb: 10,
-            payload: vec![1, 2, 3]
+            payload: vec![1, 2, 3, 4]
         };
 
         // Given
         let fixed_header = FixedHeader {
             packet_type: 0,
             flags: 10,
-            remaining_length: (2 + packet.topic_name.len() + 4 + packet.payload.len()) as u32 // header + topic + bytes + payload
+            remaining_length: (packet.topic_name.len() + 4 + packet.payload.len()) as u32 // topic + bytes + payload
         };
 
         // When

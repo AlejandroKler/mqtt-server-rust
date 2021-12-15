@@ -4,6 +4,8 @@ use std::io::{Read, Write};
 #[derive(Debug, PartialEq)]
 pub struct Subscribe {
     pub payload: Vec<SubscribeTopic>,
+    pub packet_identifier_msb : u8,
+    pub packet_identifier_lsb : u8,
 }
 
 #[derive(Debug, PartialEq)]
@@ -15,6 +17,11 @@ pub struct SubscribeTopic {
 impl Subscribe {
     pub fn write_to(&self, stream: &mut dyn Write) -> std::io::Result<()> {
         self.write_fixed_header(stream)?;
+
+        let msb = self.packet_identifier_msb.to_be_bytes();
+        let lsb = self.packet_identifier_lsb.to_be_bytes();
+        stream.write(&msb)?;
+        stream.write(&lsb)?;
 
         for subscribe_topic in &self.payload {
             subscribe_topic.write_to(stream).expect("Error al leer el protocolo");
@@ -38,15 +45,22 @@ impl Subscribe {
     }
 
     pub fn read_from(stream: &mut dyn Read, fixed_header: &FixedHeader) -> std::io::Result<Subscribe> {
+        let mut buffer = [0u8];
         let mut payload: Vec<SubscribeTopic> = Vec::new();
         let mut remaining_length = fixed_header.remaining_length.clone();
+
+        stream.read_exact(&mut buffer)?;
+        let packet_identifier_msb = u8::from_be_bytes(buffer);
+        stream.read_exact(&mut buffer)?;
+        let packet_identifier_lsb = u8::from_be_bytes(buffer);
+
         remaining_length -= 2; // variable header
         while remaining_length > 0 {
-            let subscribe_topic = SubscribeTopic::read_from(stream).unwrap();
+            let subscribe_topic = SubscribeTopic::read_from(stream)?;
             remaining_length = remaining_length - subscribe_topic.size() as u32;
             payload.push(subscribe_topic);
         }
-        Ok(Subscribe { payload })
+        Ok(Subscribe { payload, packet_identifier_msb, packet_identifier_lsb })
     }
 }
 
@@ -100,7 +114,7 @@ mod tests {
         let fixed_header = FixedHeader {
             packet_type: 0,
             flags: 0,
-            remaining_length: 10
+            remaining_length: 12
         };
 
         let subscribe_topic = SubscribeTopic { topic_filter: "asd/asd".to_string(), qos: 1 };
@@ -109,7 +123,7 @@ mod tests {
 
         subscribe_topic_vector.push(subscribe_topic);
 
-        let packet = Subscribe { payload: subscribe_topic_vector };
+        let packet = Subscribe { payload: subscribe_topic_vector, packet_identifier_msb: 0, packet_identifier_lsb: 10 };
 
         // When
         packet.write_to(&mut stream).ok();

@@ -19,7 +19,11 @@ pub fn execute_subscribe(subscribe: &Subscribe, client_session: &mut ClientSessi
         }
     }
 
-    let suback = Suback { code: result };
+    let suback = Suback {
+        code: result,
+        packet_identifier_msb: subscribe.packet_identifier_msb,
+        packet_identifier_lsb: subscribe.packet_identifier_lsb
+    };
 
     suback.write_to(&mut client_session.tcp_stream).ok();
 }

@@ -6,6 +6,7 @@ mod execute_publish;
 mod execute_connect;
 mod execute_subscribe;
 mod wildcard;
+mod execute_disconnect;
 
 use std::collections::HashMap;
 use std::net::{TcpListener};

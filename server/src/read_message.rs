@@ -1,9 +1,19 @@
 
 use std::{sync::{Arc, Mutex}, net::TcpStream, time::Duration};
-use structs::{connect::Connect, fixed_header::FixedHeader, packet_type::{CONNECT_PACKET_TYPE, PINGREQ_PACKET_TYPE, SUBSCRIBE_PACKET_TYPE, UNSUBSCRIBE_PACKET_TYPE, PUBLISH_PACKET_TYPE}, pingreq::Pingreq, subscribe::Subscribe, unsubscribe::Unsubscribe, publish::Publish};
+use std::sync::MutexGuard;
+use structs::{connect::Connect, fixed_header::FixedHeader, packet_type::{
+    CONNECT_PACKET_TYPE,
+    PINGREQ_PACKET_TYPE,
+    SUBSCRIBE_PACKET_TYPE,
+    UNSUBSCRIBE_PACKET_TYPE,
+    PUBLISH_PACKET_TYPE,
+    DISCONNECT_PACKET_TYPE
+}, pingreq::Pingreq, subscribe::Subscribe, unsubscribe::Unsubscribe, publish::Publish};
+use structs::disconnect::Disconnect;
 use tracing::info;
 
 use crate::{client_session::ClientSession, execute_connect::execute_connect, execute_pingreq::execute_pingreq, context::Context, execute_subscribe::execute_subscribe, execute_publish::execute_publish};
+use crate::execute_disconnect::execute_disconnect;
 
 
 pub fn read_messages(context: Arc<Mutex<Context>>, client_session: Arc<Mutex<ClientSession>>) -> std::io::Result<()> {
@@ -47,11 +57,11 @@ fn read_one_message(context: Arc<Mutex<Context>>, arc_client_session: Arc<Mutex<
     let fixed_header = FixedHeader::read_from(&mut client_session.tcp_stream)?;
 
     match fixed_header.packet_type {
-        //CONNECT_PACKET_TYPE => error duplicated CONNECT,
         SUBSCRIBE_PACKET_TYPE => handle_subscribe(context, &mut client_session, &fixed_header),
         UNSUBSCRIBE_PACKET_TYPE => handle_unsubscribe(&mut client_session, &fixed_header),
         PINGREQ_PACKET_TYPE => handle_pingreq(&mut client_session, &fixed_header),
         PUBLISH_PACKET_TYPE => handle_publish(context, &mut client_session, &fixed_header),
+        DISCONNECT_PACKET_TYPE => handle_disconnect(context, &mut client_session),
         _ => {}
     }
     Ok(())
@@ -63,7 +73,7 @@ fn there_are_messages(arc_client_session: Arc<Mutex<ClientSession>>) -> bool {
 }
 
 fn there_are_messages_stream(tcp_stream: &TcpStream) -> bool {
-    tcp_stream.set_read_timeout(Some(Duration::new(0 , 100))).ok();
+    tcp_stream.set_read_timeout(Some(Duration::new(1, 0))).ok();
     let mut buf = [0u8; 1];
     let peek = tcp_stream.peek(&mut buf);
     if peek.is_err() {
@@ -100,4 +110,10 @@ fn handle_publish(context: Arc<Mutex<Context>>, client_session: &mut ClientSessi
     let packet = Publish::read_from(&mut client_session.tcp_stream, fixed_header).unwrap();
     println!("Recibió {:?}", packet);
     execute_publish(context, &packet, client_session);
+}
+
+fn handle_disconnect(context: Arc<Mutex<Context>>, client_session: &mut ClientSession) {
+    let packet = Disconnect::read_from(&mut client_session.tcp_stream).unwrap();
+    println!("Recibió {:?}", packet);
+    execute_disconnect(context, client_session);
 }

@@ -4,13 +4,21 @@ use crate::packet_type::SUBACK_PACKET_TYPE;
 
 #[derive(Debug, PartialEq)]
 pub struct Suback {
-    pub code: Vec<u8>
+    pub code: Vec<u8>,
+    pub packet_identifier_msb : u8,
+    pub packet_identifier_lsb : u8,
 }
 
 impl Suback {
     pub fn write_to(&self, stream: &mut dyn Write) -> std::io::Result<()> {
         self.write_fixed_header(stream)?;
         let mut buf_vector = Vec::new();
+
+        let msb = self.packet_identifier_msb.to_be_bytes();
+        let lsb = self.packet_identifier_lsb.to_be_bytes();
+        stream.write(&msb)?;
+        stream.write(&lsb)?;
+
         for codes in &self.code {
             buf_vector.push(codes.to_be_bytes());
         }
@@ -37,9 +45,21 @@ impl Suback {
     }
 
     pub fn read_from(stream: &mut dyn Read, fixed_header: &FixedHeader) -> std::io::Result<Suback> {
-        let mut suback = Suback { code: vec![] };
+        let mut buffer = [0u8];
         let mut remaining_length = fixed_header.remaining_length.clone();
         remaining_length = remaining_length - 2 as u32;
+
+        stream.read_exact(&mut buffer)?;
+        let packet_identifier_msb = u8::from_be_bytes(buffer);
+        stream.read_exact(&mut buffer)?;
+        let packet_identifier_lsb = u8::from_be_bytes(buffer);
+
+        let mut suback = Suback {
+            code: vec![],
+            packet_identifier_msb,
+            packet_identifier_lsb,
+        };
+
         while remaining_length > 0 {
             let mut buffer = [0u8];
             stream.read_exact(&mut buffer)?;
@@ -73,7 +93,9 @@ mod tests {
         };
 
         let packet = Suback {
-            code: vec![1, 2]
+            code: vec![1, 2],
+            packet_identifier_msb: 0,
+            packet_identifier_lsb: 10,
         };
 
         // When

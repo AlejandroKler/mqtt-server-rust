@@ -7,6 +7,7 @@ mod execute_connect;
 mod execute_subscribe;
 mod wildcard;
 mod execute_disconnect;
+mod execute_unsubscribe;
 
 use std::collections::HashMap;
 use std::net::{TcpListener};

@@ -44,5 +44,5 @@ pub fn unsubscribe() -> Unsubscribe {
     let mut payload = Vec::new();
     payload.push(UnsubscribeTopic { topic_filter: "a/b".to_string()});
     payload.push(UnsubscribeTopic { topic_filter: "asd/bcd".to_string()});
-    return Unsubscribe {payload}
+    return Unsubscribe {payload, packet_identifier_msb: 0, packet_identifier_lsb: 10}
 }

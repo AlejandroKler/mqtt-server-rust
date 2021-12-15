@@ -18,10 +18,10 @@ impl Subscribe {
     pub fn write_to(&self, stream: &mut dyn Write) -> std::io::Result<()> {
         self.write_fixed_header(stream)?;
 
-        let msb = self.packet_identifier_msb.to_be_bytes();
-        let lsb = self.packet_identifier_lsb.to_be_bytes();
-        stream.write(&msb)?;
-        stream.write(&lsb)?;
+        let packet_identifier_msb = self.packet_identifier_msb.to_be_bytes();
+        let packet_identifier_lsb = self.packet_identifier_lsb.to_be_bytes();
+        stream.write(&packet_identifier_msb)?;
+        stream.write(&packet_identifier_lsb)?;
 
         for subscribe_topic in &self.payload {
             subscribe_topic.write_to(stream).expect("Error al leer el protocolo");

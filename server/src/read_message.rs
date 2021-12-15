@@ -1,6 +1,5 @@
 
 use std::{sync::{Arc, Mutex}, net::TcpStream, time::Duration};
-use std::sync::MutexGuard;
 use structs::{connect::Connect, fixed_header::FixedHeader, packet_type::{
     CONNECT_PACKET_TYPE,
     PINGREQ_PACKET_TYPE,
@@ -14,6 +13,7 @@ use tracing::info;
 
 use crate::{client_session::ClientSession, execute_connect::execute_connect, execute_pingreq::execute_pingreq, context::Context, execute_subscribe::execute_subscribe, execute_publish::execute_publish};
 use crate::execute_disconnect::execute_disconnect;
+use crate::execute_unsubscribe::execute_unsubscribe;
 
 
 pub fn read_messages(context: Arc<Mutex<Context>>, client_session: Arc<Mutex<ClientSession>>) -> std::io::Result<()> {
@@ -104,6 +104,7 @@ fn handle_subscribe(_context: Arc<Mutex<Context>>, client_session: &mut ClientSe
 fn handle_unsubscribe(client_session: &mut ClientSession, fixed_header: &FixedHeader) {
     let packet = Unsubscribe::read_from(&mut client_session.tcp_stream, fixed_header).unwrap();
     println!("Recibió {:?}", packet);
+    execute_unsubscribe(&packet, client_session);
 }
 
 fn handle_publish(context: Arc<Mutex<Context>>, client_session: &mut ClientSession, fixed_header: &FixedHeader) {

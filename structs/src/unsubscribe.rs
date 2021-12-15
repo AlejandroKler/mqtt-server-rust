@@ -4,6 +4,8 @@ use std::io::{Read, Write};
 #[derive(Debug, PartialEq)]
 pub struct Unsubscribe {
     pub payload: Vec<UnsubscribeTopic>,
+    pub packet_identifier_msb : u8,
+    pub packet_identifier_lsb : u8
 }
 
 #[derive(Debug, PartialEq)]
@@ -14,6 +16,11 @@ pub struct UnsubscribeTopic {
 impl Unsubscribe {
     pub fn write_to(&self, stream: &mut dyn Write) -> std::io::Result<()> {
         self.write_fixed_header(stream)?;
+
+        let packet_identifier_msb = self.packet_identifier_msb.to_be_bytes();
+        let packet_identifier_lsb = self.packet_identifier_lsb.to_be_bytes();
+        stream.write(&packet_identifier_msb)?;
+        stream.write(&packet_identifier_lsb)?;
 
         for unsubscribe_topic in &self.payload {
             unsubscribe_topic
@@ -38,17 +45,35 @@ impl Unsubscribe {
         Ok(())
     }
 
-    pub fn read_from(stream: &mut dyn Read, _fixed_header: &FixedHeader) -> std::io::Result<Unsubscribe> {
+    pub fn read_from(stream: &mut dyn Read, fixed_header: &FixedHeader) -> std::io::Result<Unsubscribe> {
+        let mut buffer = [0u8];
+        stream.read_exact(&mut buffer)?;
+        let packet_identifier_msb = u8::from_be_bytes(buffer);
+        stream.read_exact(&mut buffer)?;
+        let packet_identifier_lsb = u8::from_be_bytes(buffer);
+
         let mut payload: Vec<UnsubscribeTopic> = Vec::new();
-        payload.push(UnsubscribeTopic::read_from(stream).unwrap());
-        Ok(Unsubscribe { payload })
+
+        let mut remaining_length = fixed_header.remaining_length.clone();
+        remaining_length -= 2; // variable header + msb + lsb
+        while remaining_length > 0 {
+            let unsubscribe_topic = UnsubscribeTopic::read_from(stream)?;
+            remaining_length = remaining_length - unsubscribe_topic.size() as u32;
+            payload.push(unsubscribe_topic);
+        }
+
+        Ok(Unsubscribe {
+            payload,
+            packet_identifier_msb,
+            packet_identifier_lsb
+        })
     }
 }
 
 impl UnsubscribeTopic {
     pub fn write_to(&self, stream: &mut dyn Write) -> std::io::Result<()> {
-        let msb = (0 as u8).to_be_bytes(); // Length MSB (0)
-        let lsb = (self.topic_filter.as_bytes().len() as u8).to_be_bytes(); // Length LSB (3)
+        let msb = (0 as u8).to_be_bytes();
+        let lsb = (self.topic_filter.len() as u8).to_be_bytes();
         stream.write(&msb)?;
         stream.write(&lsb)?;
 
@@ -70,6 +95,10 @@ impl UnsubscribeTopic {
             topic_filter: topic,
         })
     }
+
+    pub fn size(&self) -> usize {
+        return self.topic_filter.len() + 2;
+    }
 }
 
 #[cfg(test)]
@@ -85,20 +114,27 @@ mod tests {
 
         // Given
         let fixed_header = FixedHeader {
-            packet_type: 0,
+            packet_type: 10,
             flags: 0,
-            remaining_length: 100
+            remaining_length: (2 + 9 + 9)
         };
 
-        let unsubscribe_topic = UnsubscribeTopic {
-            topic_filter: "TOPIC_NAME".to_string()
+        let unsubscribe_topic_1 = UnsubscribeTopic {
+            topic_filter: "topic/1".to_string()
+        };
+
+        let unsubscribe_topic_2 = UnsubscribeTopic {
+            topic_filter: "topic/2".to_string()
         };
 
         let mut payload = Vec::new();
-        payload.push(unsubscribe_topic);
+        payload.push(unsubscribe_topic_1);
+        payload.push(unsubscribe_topic_2);
 
         let packet = Unsubscribe {
-            payload: payload
+            payload: payload,
+            packet_identifier_msb: 0,
+            packet_identifier_lsb: 10
         };
 
         // When

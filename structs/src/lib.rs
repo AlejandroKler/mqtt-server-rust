@@ -12,6 +12,7 @@ pub mod config;
 pub mod puback;
 pub mod authenticated_map;
 pub mod disconnect;
+pub mod unsuback;
 
 pub mod struct_mother;
 pub mod packet_type;

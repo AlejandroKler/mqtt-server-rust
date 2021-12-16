@@ -34,7 +34,10 @@ impl ClientSession {
     pub fn restore_session(other_client_session: &ClientSession, tcp_stream: TcpStream, client_id: String) -> ClientSession {
         let mut new = ClientSession::create(tcp_stream, client_id);
         for subscription in &other_client_session.subscriptions {
-            new.subscriptions.push(Subscription { topic: subscription.topic.to_owned(), qos: subscription.qos });   
+            new.subscriptions.push(Subscription {
+                topic: subscription.topic.to_owned(),
+                qos: subscription.qos
+            });
         }
         //other_client_session.disconnect();
         new
@@ -44,5 +47,5 @@ impl ClientSession {
 #[derive(Debug)]
 pub struct Subscription {
     pub topic: String,
-    pub qos: u8,
+    pub qos: u8
 }

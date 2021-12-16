@@ -11,38 +11,36 @@ pub fn execute_publish(context: Arc<Mutex<Context>>, publish: &Publish, client_s
     let topic = publish.topic_name.clone();
 
     let mutex = context.as_ref().lock().ok().unwrap();
-    let message = Publish {
+    let mut message = Publish {
         dup_flag: publish.dup_flag,
         qos: publish.qos,
         retain_flag: publish.retain_flag,
         topic_name: topic.clone(),
-        payload: publish.payload.clone(),
-        packet_identifier_msb: publish.packet_identifier_msb,
-        packet_identifier_lsb: publish.packet_identifier_lsb
+        packet_identifier_msb: 0,
+        packet_identifier_lsb: 0,
+        payload: publish.payload.clone()
     };
 
     for (client_id, arc_other_client_session) in &mutex.session_map {
         if *client_id == client_session.client_id {
-            iterate_subscriptions_and_send(client_session, topic.clone(), &message);
+            iterate_subscriptions_and_send(client_session, topic.clone(), &mut message);
         } else {
             let mut lock = arc_other_client_session.lock();
             let other_client_session = lock.as_deref_mut().unwrap();
-            iterate_subscriptions_and_send(other_client_session, topic.clone(), &message);
+            iterate_subscriptions_and_send(other_client_session, topic.clone(), &mut message);
         }
     }
 
-    let puback = Puback {
-        packet_identifier_msb: publish.packet_identifier_msb,
-        packet_identifier_lsb: publish.packet_identifier_lsb
-    };
-
-    // Send puback response
     if publish.qos == 1 {
+        let puback = Puback {
+            packet_identifier_msb: publish.packet_identifier_msb,
+            packet_identifier_lsb: publish.packet_identifier_lsb
+        };
         puback.write_to(&mut client_session.tcp_stream).ok();
     }
 }
 
-fn iterate_subscriptions_and_send(client_session: &mut ClientSession, topic: String, message: &Publish) {
+fn iterate_subscriptions_and_send(client_session: &mut ClientSession, topic: String, message: &mut Publish) {
     if !client_session.connected {
         return;
     }

@@ -34,7 +34,7 @@ pub fn read_messages(context: Arc<Mutex<Context>>, client_session: Arc<Mutex<Cli
 pub fn read_connect(context: Arc<Mutex<Context>>, mut tcp_stream: TcpStream) -> std::io::Result<Arc<Mutex<ClientSession>>> {
 
     loop {
-        if there_are_messages_stream(&tcp_stream) { 
+        if there_are_messages_stream(&tcp_stream) {
             break;
         }
     }
@@ -73,7 +73,7 @@ fn there_are_messages(arc_client_session: Arc<Mutex<ClientSession>>) -> bool {
 }
 
 fn there_are_messages_stream(tcp_stream: &TcpStream) -> bool {
-    tcp_stream.set_read_timeout(Some(Duration::new(1, 0))).ok();
+    tcp_stream.set_read_timeout(Some(Duration::new(0, 300))).ok();
     let mut buf = [0u8; 1];
     let peek = tcp_stream.peek(&mut buf);
     if peek.is_err() {
@@ -91,7 +91,7 @@ fn handle_connect(context: Arc<Mutex<Context>>, mut tcp_stream: TcpStream, fixed
 
 fn handle_pingreq(client_session: &mut ClientSession, _fixed_header: &FixedHeader) {
     let packet = Pingreq::read_from(&mut client_session.tcp_stream).unwrap();
-    println!("Recibió {:?}", packet);
+    println!("Recibió {:?} del cliente {}", packet, client_session.client_id);
     execute_pingreq(&packet, client_session);
 }
 
@@ -114,7 +114,7 @@ fn handle_publish(context: Arc<Mutex<Context>>, client_session: &mut ClientSessi
 }
 
 fn handle_disconnect(context: Arc<Mutex<Context>>, client_session: &mut ClientSession) {
-    let packet = Disconnect::read_from(&mut client_session.tcp_stream).unwrap();
-    println!("Recibió {:?}", packet);
+    let _packet = Disconnect::read_from(&mut client_session.tcp_stream).unwrap();
+    println!("Desconectó client {:?}", client_session.client_id);
     execute_disconnect(context, client_session);
 }

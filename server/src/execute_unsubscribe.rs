@@ -5,7 +5,9 @@ use crate::client_session::ClientSession;
 
 pub fn execute_unsubscribe(unsubscribe: &Unsubscribe, client_session: &mut ClientSession) {
     for topic in &unsubscribe.payload {
-        client_session.subscriptions.retain(|subscription| subscription.topic == topic.topic_filter);
+        if let Some(pos) = client_session.subscriptions.iter().position(|subscription| subscription.topic == topic.topic_filter) {
+            client_session.subscriptions.remove(pos);
+        }
     }
 
     let unsuback = Unsuback {

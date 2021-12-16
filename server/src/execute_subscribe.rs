@@ -11,7 +11,8 @@ pub fn execute_subscribe(subscribe: &Subscribe, client_session: &mut ClientSessi
     for topic in &subscribe.payload {
         if is_valid_topic(topic.topic_filter.clone()) {
             client_session.subscriptions.push(crate::client_session::Subscription {
-                topic: topic.topic_filter.clone(), qos: topic.qos
+                topic: topic.topic_filter.clone(),
+                qos: topic.qos,
             });
             result.push(topic.qos.clone());
         } else {

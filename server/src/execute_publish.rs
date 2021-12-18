@@ -7,12 +7,11 @@ use crate::{client_session::ClientSession, context::Context};
 use crate::wildcard::{topic_match};
 
 
-pub fn execute_publish(context: Arc<Mutex<Context>>, publish: &Publish, client_session: &mut ClientSession) {
+pub fn execute_publish(context: Arc<Mutex<Context>>, publish: &Publish, client_session: &mut ClientSession) -> std::io::Result<()> {
     let topic = publish.topic_name.clone();
 
-    let mutex = context.as_ref().lock().ok().unwrap();
     let mut message = Publish {
-        dup_flag: publish.dup_flag,
+        dup_flag: false, // This is the first time this message is sended.
         qos: publish.qos,
         retain_flag: publish.retain_flag,
         topic_name: topic.clone(),
@@ -21,6 +20,7 @@ pub fn execute_publish(context: Arc<Mutex<Context>>, publish: &Publish, client_s
         payload: publish.payload.clone()
     };
 
+    let mutex = context.as_ref().lock().ok().unwrap();
     for (client_id, arc_other_client_session) in &mutex.session_map {
         if *client_id == client_session.client_id {
             iterate_subscriptions_and_send(client_session, topic.clone(), &mut message);
@@ -30,14 +30,16 @@ pub fn execute_publish(context: Arc<Mutex<Context>>, publish: &Publish, client_s
             iterate_subscriptions_and_send(other_client_session, topic.clone(), &mut message);
         }
     }
+    drop(mutex);
 
     if publish.qos == 1 {
         let puback = Puback {
             packet_identifier_msb: publish.packet_identifier_msb,
             packet_identifier_lsb: publish.packet_identifier_lsb
         };
-        puback.write_to(&mut client_session.tcp_stream).ok();
+        puback.write_to(&mut client_session.tcp_stream)?;
     }
+    Ok(())
 }
 
 fn iterate_subscriptions_and_send(client_session: &mut ClientSession, topic: String, message: &mut Publish) {

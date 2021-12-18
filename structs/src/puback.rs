@@ -12,16 +12,8 @@ impl Puback {
     pub fn write_to(&self, stream: &mut dyn Write) -> std::io::Result<()> {
         self.write_fixed_header(stream)?;
 
-        let mut buf_vector : Vec<&[u8]> = Vec::new();
-        let msb_packet_identifier = (0 as u8).to_be_bytes(); // Length MSB (0)
-        let lsb_packet_identifier = (10 as u8).to_be_bytes(); // Length LSB (3)
-
-        buf_vector.push(&msb_packet_identifier);
-        buf_vector.push(&lsb_packet_identifier);
-
-        for item in buf_vector {
-            stream.write(item)?;
-        }
+        stream.write(&(self.packet_identifier_msb as u8).to_be_bytes())?;
+        stream.write(&(self.packet_identifier_lsb as u8).to_be_bytes())?;
 
         Ok(())
     }

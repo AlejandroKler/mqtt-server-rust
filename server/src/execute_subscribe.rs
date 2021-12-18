@@ -5,7 +5,7 @@ use crate::client_session::ClientSession;
 
 
 
-pub fn execute_subscribe(subscribe: &Subscribe, client_session: &mut ClientSession) {
+pub fn execute_subscribe(subscribe: &Subscribe, client_session: &mut ClientSession) -> std::io::Result<()> {
     let mut result = Vec::new();
 
     for topic in &subscribe.payload {
@@ -26,7 +26,9 @@ pub fn execute_subscribe(subscribe: &Subscribe, client_session: &mut ClientSessi
         packet_identifier_lsb: subscribe.packet_identifier_lsb
     };
 
-    suback.write_to(&mut client_session.tcp_stream).ok();
+    suback.write_to(&mut client_session.tcp_stream)?;
+
+    Ok(())
 }
 
 fn is_valid_topic(topic: String) -> bool {

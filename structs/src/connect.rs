@@ -24,39 +24,39 @@ impl Connect {
     pub fn write_to(&self, stream: &mut dyn Write) -> std::io::Result<()> {
         self.write_fixed_header(stream)?;
 
-        let byte0 = (0 as u8).to_be_bytes(); // Length MSB (0)
-        let byte1 = (4 as u8).to_be_bytes(); // Length LSB (4)
+        let byte0 = 0_u8.to_be_bytes(); // Length MSB (0)
+        let byte1 = 4_u8.to_be_bytes(); // Length LSB (4)
 
-        stream.write(&byte0)?;
-        stream.write(&byte1)?;
+        stream.write_all(&byte0)?;
+        stream.write_all(&byte1)?;
 
-        stream.write(&self.protocol.as_bytes())?;
+        stream.write_all(self.protocol.as_bytes())?;
 
-        let byte7 = (4 as u8).to_be_bytes(); // level
-        stream.write(&byte7)?;
+        let byte7 = 4_u8.to_be_bytes(); // level
+        stream.write_all(&byte7)?;
 
         let mut byte8: u8 = 0;
         if self.username.is_some() {
-            byte8 = byte8 | (128 as u8);
+            byte8 |= 128_u8;
         }
         if self.password.is_some() {
-            byte8 = byte8 | (64 as u8);
+            byte8 |= 64_u8;
         }
         if self.will_retain {
-            byte8 = byte8 | (32 as u8);
+            byte8 |= 32_u8;
         }
-        byte8 = byte8 | (&self.qos << 3);
+        byte8 |= &self.qos << 3;
         if self.will_message.is_some() {
-            byte8 = byte8 | (4 as u8);
+            byte8 |= 4_u8;
         }
         if self.clean_session {
-            byte8 = byte8 | (2 as u8);
+            byte8 |= 2_u8;
         }
-        stream.write(&[byte8])?;
+        stream.write_all(&[byte8])?;
 
         // Keep alive
         let keep_alive_bytes = self.keep_alive.to_be_bytes();
-        stream.write(&keep_alive_bytes)?;
+        stream.write_all(&keep_alive_bytes)?;
 
         // Payload
 
@@ -65,22 +65,22 @@ impl Connect {
 
         // Will Topic
         if self.will_topic.is_some() {
-            write_encoded_string(stream, &self.will_topic.as_ref().unwrap());
+            write_encoded_string(stream, self.will_topic.as_ref().unwrap());
         }
 
         // Will Message
         if self.will_message.is_some() {
-            write_encoded_bytes(stream, &self.will_message.as_ref().unwrap());
+            write_encoded_bytes(stream, self.will_message.as_ref().unwrap());
         }
 
         // Username
         if self.username.is_some() {
-            write_encoded_string(stream, &self.username.as_ref().unwrap());
+            write_encoded_string(stream, self.username.as_ref().unwrap());
         }
 
         // Password
         if self.password.is_some() {
-            write_encoded_bytes(stream, &self.password.as_ref().unwrap());
+            write_encoded_bytes(stream, self.password.as_ref().unwrap());
         }
 
         Ok(())
@@ -119,7 +119,7 @@ impl Connect {
         stream.read_exact(&mut buffer)?;
         stream.read_exact(&mut buffer)?;
 
-        let mut protocol_buf = vec![0; 4 as usize];
+        let mut protocol_buf = vec![0; 4_usize];
         stream.read_exact(&mut protocol_buf)?;
         let protocol_str = std::str::from_utf8(&protocol_buf).expect("Error al leer el protocolo");
         let protocol = protocol_str.to_owned();

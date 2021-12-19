@@ -22,8 +22,8 @@ impl Subscribe {
 
         let packet_identifier_msb = self.packet_identifier_msb.to_be_bytes();
         let packet_identifier_lsb = self.packet_identifier_lsb.to_be_bytes();
-        stream.write(&packet_identifier_msb)?;
-        stream.write(&packet_identifier_lsb)?;
+        stream.write_all(&packet_identifier_msb)?;
+        stream.write_all(&packet_identifier_lsb)?;
 
         for subscribe_topic in &self.payload {
             subscribe_topic
@@ -54,7 +54,7 @@ impl Subscribe {
     ) -> std::io::Result<Subscribe> {
         let mut buffer = [0u8];
         let mut payload: Vec<SubscribeTopic> = Vec::new();
-        let mut remaining_length = fixed_header.remaining_length.clone();
+        let mut remaining_length = fixed_header.remaining_length;
 
         stream.read_exact(&mut buffer)?;
         let packet_identifier_msb = u8::from_be_bytes(buffer);
@@ -64,7 +64,7 @@ impl Subscribe {
         remaining_length -= 2; // variable header
         while remaining_length > 0 {
             let subscribe_topic = SubscribeTopic::read_from(stream)?;
-            remaining_length = remaining_length - subscribe_topic.size() as u32;
+            remaining_length -= subscribe_topic.size() as u32;
             payload.push(subscribe_topic);
         }
         Ok(Subscribe {
@@ -77,15 +77,15 @@ impl Subscribe {
 
 impl SubscribeTopic {
     pub fn write_to(&self, stream: &mut dyn Write) -> std::io::Result<()> {
-        let msb = (0 as u8).to_be_bytes(); // Length MSB (0)
+        let msb = 0_u8.to_be_bytes(); // Length MSB (0)
         let lsb = (self.topic_filter.as_bytes().len() as u8).to_be_bytes(); // Length LSB (3)
         let topic = self.topic_filter.as_bytes();
         let qos = (self.qos as u8).to_be_bytes();
 
-        stream.write(&msb)?;
-        stream.write(&lsb)?;
-        stream.write(&topic)?;
-        stream.write(&qos)?;
+        stream.write_all(&msb)?;
+        stream.write_all(&lsb)?;
+        stream.write_all(topic)?;
+        stream.write_all(&qos)?;
 
         Ok(())
     }
@@ -109,7 +109,7 @@ impl SubscribeTopic {
     }
 
     pub fn size(&self) -> usize {
-        return self.topic_filter.len() + 3;
+        self.topic_filter.len() + 3
     }
 }
 

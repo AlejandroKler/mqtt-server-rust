@@ -12,8 +12,8 @@ impl Puback {
     pub fn write_to(&self, stream: &mut dyn Write) -> std::io::Result<()> {
         self.write_fixed_header(stream)?;
 
-        stream.write(&(self.packet_identifier_msb as u8).to_be_bytes())?;
-        stream.write(&(self.packet_identifier_lsb as u8).to_be_bytes())?;
+        stream.write_all(&(self.packet_identifier_msb as u8).to_be_bytes())?;
+        stream.write_all(&(self.packet_identifier_lsb as u8).to_be_bytes())?;
 
         Ok(())
     }
@@ -37,8 +37,8 @@ impl Puback {
         let packet_identifier_lsb = u8::from_be_bytes(buffer);
 
         Ok(Puback {
-            packet_identifier_msb: packet_identifier_msb,
-            packet_identifier_lsb: packet_identifier_lsb,
+            packet_identifier_msb,
+            packet_identifier_lsb,
         })
     }
 }

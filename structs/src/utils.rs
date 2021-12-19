@@ -8,15 +8,15 @@ pub fn read_string_from_stream(stream: &mut dyn Read, size: u8) -> String {
         .read_exact(&mut str_buf)
         .expect("Error al leer el protocolo");
     let str = std::str::from_utf8(&str_buf).expect("Error al leer el protocolo");
-    return str.to_string();
+    str.to_string()
 }
 
 /// Write a string to the stream
 
-pub fn write_encoded_string(stream: &mut dyn Write, text: &String) {
+pub fn write_encoded_string(stream: &mut dyn Write, text: &str) {
     let len = (text.len() as u16).to_be_bytes();
     stream.write(&len).ok();
-    stream.write(&text.as_bytes()).ok();
+    stream.write(text.as_bytes()).ok();
 }
 
 pub fn read_encoded_string(stream: &mut dyn Read) -> String {
@@ -30,10 +30,10 @@ pub fn read_encoded_string(stream: &mut dyn Read) -> String {
         .to_owned();
 }
 
-pub fn write_encoded_bytes(stream: &mut dyn Write, vec: &Vec<u8>) {
+pub fn write_encoded_bytes(stream: &mut dyn Write, vec: &[u8]) {
     let len = vec.len() as u16;
     stream.write(&len.to_be_bytes()).ok();
-    stream.write(&vec).ok();
+    stream.write(vec).ok();
 }
 
 pub fn read_encoded_bytes(stream: &mut dyn Read) -> Vec<u8> {
@@ -42,7 +42,7 @@ pub fn read_encoded_bytes(stream: &mut dyn Read) -> Vec<u8> {
     let len = u16::from_be_bytes(buffer);
     let mut vec = vec![0; len as usize];
     stream.read_exact(&mut vec).ok();
-    return vec;
+    vec
 }
 
 /*pub fn get_remaining_length(buf_vector: &Vec<&[u8]>) -> u8 {

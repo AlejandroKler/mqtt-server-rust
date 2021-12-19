@@ -19,7 +19,7 @@ impl Publish {
         self.write_fixed_header(stream)?;
 
         let mut buf_vector: Vec<&[u8]> = Vec::new();
-        let msb = (0 as u8).to_be_bytes(); // Length MSB (0)
+        let msb = 0_u8.to_be_bytes(); // Length MSB (0)
         let lsb = (self.topic_name.len() as u8).to_be_bytes(); // Length LSB (3)
         let topic = self.topic_name.as_bytes();
         let msb_packet_identifier = (self.packet_identifier_msb).to_be_bytes(); // Length MSB (0)
@@ -35,7 +35,7 @@ impl Publish {
         buf_vector.push(&self.payload);
 
         for item in buf_vector {
-            stream.write(item)?;
+            stream.write_all(item)?;
         }
 
         Ok(())
@@ -47,20 +47,20 @@ impl Publish {
             remaining_length += 2;
         }
 
-        let mut flags = 0 as u8;
+        let mut flags = 0_u8;
         if self.dup_flag {
-            flags = flags + 8;
+            flags += 8;
         }
         if self.retain_flag {
-            flags = flags + 1;
+            flags += 1;
         }
         if self.qos == 1 {
-            flags = flags + 2;
+            flags += 2;
         }
 
         let fixed_header = FixedHeader {
             packet_type: PUBLISH_PACKET_TYPE,
-            flags: flags,
+            flags,
             remaining_length: remaining_length as u32,
         };
         fixed_header.write_to(stream)?;
@@ -96,13 +96,13 @@ impl Publish {
         let payload = payload_buf.clone();
 
         Ok(Publish {
-            dup_flag: dup_flag,
-            qos: qos,
+            dup_flag,
+            qos,
             retain_flag: retain,
             topic_name: topic,
-            packet_identifier_msb: packet_identifier_msb,
-            packet_identifier_lsb: packet_identifier_lsb,
-            payload: payload,
+            packet_identifier_msb,
+            packet_identifier_lsb,
+            payload,
         })
     }
 }

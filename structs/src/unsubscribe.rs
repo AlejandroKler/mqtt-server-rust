@@ -21,8 +21,8 @@ impl Unsubscribe {
 
         let packet_identifier_msb = self.packet_identifier_msb.to_be_bytes();
         let packet_identifier_lsb = self.packet_identifier_lsb.to_be_bytes();
-        stream.write(&packet_identifier_msb)?;
-        stream.write(&packet_identifier_lsb)?;
+        stream.write_all(&packet_identifier_msb)?;
+        stream.write_all(&packet_identifier_lsb)?;
 
         for unsubscribe_topic in &self.payload {
             unsubscribe_topic
@@ -59,11 +59,11 @@ impl Unsubscribe {
 
         let mut payload: Vec<UnsubscribeTopic> = Vec::new();
 
-        let mut remaining_length = fixed_header.remaining_length.clone();
+        let mut remaining_length = fixed_header.remaining_length;
         remaining_length -= 2; // variable header + msb + lsb
         while remaining_length > 0 {
             let unsubscribe_topic = UnsubscribeTopic::read_from(stream)?;
-            remaining_length = remaining_length - unsubscribe_topic.size() as u32;
+            remaining_length -= unsubscribe_topic.size() as u32;
             payload.push(unsubscribe_topic);
         }
 
@@ -77,12 +77,12 @@ impl Unsubscribe {
 
 impl UnsubscribeTopic {
     pub fn write_to(&self, stream: &mut dyn Write) -> std::io::Result<()> {
-        let msb = (0 as u8).to_be_bytes();
+        let msb = 0_u8.to_be_bytes();
         let lsb = (self.topic_filter.len() as u8).to_be_bytes();
-        stream.write(&msb)?;
-        stream.write(&lsb)?;
+        stream.write_all(&msb)?;
+        stream.write_all(&lsb)?;
 
-        stream.write(&self.topic_filter.as_bytes())?;
+        stream.write_all(self.topic_filter.as_bytes())?;
 
         Ok(())
     }
@@ -102,7 +102,7 @@ impl UnsubscribeTopic {
     }
 
     pub fn size(&self) -> usize {
-        return self.topic_filter.len() + 2;
+        self.topic_filter.len() + 2
     }
 }
 

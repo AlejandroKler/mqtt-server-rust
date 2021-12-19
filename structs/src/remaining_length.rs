@@ -15,7 +15,7 @@ pub fn from_bytes_to_size(stream: &mut dyn Read) -> Result<u32> {
 
         value += ((encoded_byte & 127) as u32) * multiplier;
 
-        if u32::from(multiplier) > 128_u32 * 128_u32 * 128_u32 {
+        if multiplier > 128_u32 * 128_u32 * 128_u32 {
             return Err(Error::new(ErrorKind::Other, "Malformed Remaining Length"));
         }
 
@@ -25,7 +25,7 @@ pub fn from_bytes_to_size(stream: &mut dyn Read) -> Result<u32> {
             break;
         }
     }
-    return Ok(value);
+    Ok(value)
 }
 
 pub fn write_size_in_stream(stream: &mut dyn Write, size: &u32) {
@@ -33,17 +33,17 @@ pub fn write_size_in_stream(stream: &mut dyn Write, size: &u32) {
     let mut encoded_byte: u8;
     loop {
         encoded_byte = (number % 128) as u8;
-        number = number / 128;
+        number /= 128;
 
         if number > 0 {
-            encoded_byte = encoded_byte | 128;
+            encoded_byte |= 128;
         }
 
         stream
-            .write(&[encoded_byte])
+            .write_all(&[encoded_byte])
             .expect("Fail writing bytes for remaining length");
 
-        if number <= 0 {
+        if number == 0 {
             break;
         }
     }

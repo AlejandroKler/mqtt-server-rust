@@ -12,9 +12,9 @@ pub struct FixedHeader {
 impl FixedHeader {
     pub fn write_to(&self, stream: &mut dyn Write) -> std::io::Result<()> {
         let mut byte0 = (self.packet_type).to_be_bytes()[0];
-        byte0 = byte0 << 4;
-        byte0 = byte0 | (self.flags).to_be_bytes()[0];
-        stream.write(&byte0.to_be_bytes())?;
+        byte0 <<= 4;
+        byte0 |= (self.flags).to_be_bytes()[0];
+        stream.write_all(&byte0.to_be_bytes())?;
 
         write_size_in_stream(stream, &self.remaining_length);
         Ok(())

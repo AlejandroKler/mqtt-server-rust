@@ -15,19 +15,17 @@ impl Config {
             logging_file: "".to_string(),
         };
         if let Ok(lines) = read_lines("config.txt") {
-            for line in lines {
-                if let Ok(line_str) = line {
-                    let split = line_str.split("=");
-                    let split_vector: Vec<&str> = split.collect();
-                    match split_vector[0] {
-                        "port" => config.port = split_vector[1].to_string(),
-                        "log" => config.logging_file = split_vector[1].to_string(),
-                        _ => println!("Wrong configuration."),
-                    }
+            for line in lines.flatten() {
+                let split = line.split('=');
+                let split_vector: Vec<&str> = split.collect();
+                match split_vector[0] {
+                    "port" => config.port = split_vector[1].to_string(),
+                    "log" => config.logging_file = split_vector[1].to_string(),
+                    _ => println!("Wrong configuration."),
                 }
             }
         }
-        return Ok(config);
+        Ok(config)
     }
 }
 

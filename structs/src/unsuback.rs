@@ -14,8 +14,8 @@ impl Unsuback {
 
         let msb = self.packet_identifier_msb.to_be_bytes();
         let lsb = self.packet_identifier_lsb.to_be_bytes();
-        stream.write(&msb)?;
-        stream.write(&lsb)?;
+        stream.write_all(&msb)?;
+        stream.write_all(&lsb)?;
 
         Ok(())
     }

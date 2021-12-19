@@ -21,10 +21,10 @@ impl Connack {
         stream.read_exact(&mut buffer)?;
         let return_code = u8::from_be_bytes(buffer);
 
-        return Ok(Connack {
+        Ok(Connack {
             session_present,
             return_code,
-        });
+        })
     }
 
     pub fn write_to(&self, stream: &mut dyn Write) -> std::io::Result<()> {

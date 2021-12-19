@@ -24,8 +24,8 @@ impl Context {
 
     pub fn get_from_session_map(
         &mut self,
-        session_id: &String,
+        session_id: &str,
     ) -> Option<&mut Arc<Mutex<ClientSession>>> {
-        return self.session_map.get_mut(session_id);
+        self.session_map.get_mut(session_id)
     }
 }

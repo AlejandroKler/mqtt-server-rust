@@ -67,12 +67,10 @@ pub fn read_connect(
 
     let fixed_header = FixedHeader::read_from(&mut tcp_stream)?;
 
-    match fixed_header.packet_type {
-        CONNECT_PACKET_TYPE => {
-            return handle_connect(context, tcp_stream, &fixed_header);
-        }
-        _ => {}
+    if fixed_header.packet_type == CONNECT_PACKET_TYPE {
+        return handle_connect(context, tcp_stream, &fixed_header);
     }
+
     panic!("to do");
 }
 
@@ -97,7 +95,7 @@ fn read_one_message(
 
 fn there_are_messages(arc_client_session: Arc<Mutex<ClientSession>>) -> bool {
     let client_session = arc_client_session.as_ref().lock().ok().unwrap();
-    return there_are_messages_stream(&client_session.tcp_stream);
+    there_are_messages_stream(&client_session.tcp_stream)
 }
 
 fn there_are_messages_stream(tcp_stream: &TcpStream) -> bool {
@@ -110,7 +108,7 @@ fn there_are_messages_stream(tcp_stream: &TcpStream) -> bool {
         return false;
     }
     tcp_stream.set_read_timeout(None).ok();
-    return peek.unwrap() != 0;
+    peek.unwrap() != 0
 }
 
 fn handle_connect(
@@ -120,7 +118,7 @@ fn handle_connect(
 ) -> std::io::Result<Arc<Mutex<ClientSession>>> {
     let connect = Connect::read_from(&mut tcp_stream, fixed_header)?;
     info!("Received Connect {:?}", connect);
-    return execute_connect(context, &connect, tcp_stream);
+    execute_connect(context, &connect, tcp_stream)
 }
 
 fn handle_pingreq(
@@ -132,7 +130,7 @@ fn handle_pingreq(
         "Received {:?} from client {}",
         packet, client_session.client_id
     );
-    return execute_pingreq(&packet, client_session);
+    execute_pingreq(&packet, client_session)
 }
 
 fn handle_subscribe(
@@ -142,7 +140,7 @@ fn handle_subscribe(
 ) -> std::io::Result<()> {
     let packet = Subscribe::read_from(&mut client_session.tcp_stream, fixed_header)?;
     info!("Received {:?}", packet);
-    return execute_subscribe(&packet, client_session);
+    execute_subscribe(&packet, client_session)
 }
 
 fn handle_unsubscribe(
@@ -151,7 +149,7 @@ fn handle_unsubscribe(
 ) -> std::io::Result<()> {
     let packet = Unsubscribe::read_from(&mut client_session.tcp_stream, fixed_header)?;
     info!("Received {:?}", packet);
-    return execute_unsubscribe(&packet, client_session);
+    execute_unsubscribe(&packet, client_session)
 }
 
 fn handle_publish(
@@ -161,7 +159,7 @@ fn handle_publish(
 ) -> std::io::Result<()> {
     let packet = Publish::read_from(&mut client_session.tcp_stream, fixed_header)?;
     info!("Received {:?}", packet);
-    return execute_publish(context, &packet, client_session);
+    execute_publish(context, &packet, client_session)
 }
 
 fn handle_disconnect(
@@ -173,5 +171,5 @@ fn handle_disconnect(
         "Received {:?} from client: {:?}",
         packet, client_session.client_id
     );
-    return execute_disconnect(context, client_session);
+    execute_disconnect(context, client_session)
 }

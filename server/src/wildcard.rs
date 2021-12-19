@@ -1,8 +1,8 @@
 /// Check if one topic matches another based on wilcards requirements of MQTT 3.1.1.
 
-pub fn topic_match(topic_name: &String, topic_subscribed: &String) -> bool {
-    let mut split_topic_name: Vec<&str> = topic_name.split("/").collect();
-    let mut split_topic_subscribed: Vec<&str> = topic_subscribed.split("/").collect();
+pub fn topic_match(topic_name: &str, topic_subscribed: &str) -> bool {
+    let mut split_topic_name: Vec<&str> = topic_name.split('/').collect();
+    let mut split_topic_subscribed: Vec<&str> = topic_subscribed.split('/').collect();
     return is_topic_wildcard(split_topic_name.as_mut(), split_topic_subscribed.as_mut());
 }
 
@@ -19,7 +19,7 @@ fn is_topic_wildcard(topic_name: &mut Vec<&str>, topic_subscribed: &mut Vec<&str
             return false;
         }
     }
-    return topic_name == topic_subscribed;
+    topic_name == topic_subscribed
 }
 
 fn delete_single_level_wilcard(topic_name: &mut Vec<&str>, topic_subscribed: &mut Vec<&str>) {

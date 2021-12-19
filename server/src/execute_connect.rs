@@ -29,7 +29,7 @@ pub fn execute_connect(
 
     let mut client_id = connect.client_id.clone();
     let mut clean_session = connect.clean_session;
-    if client_id.len() == 0 {
+    if client_id.is_empty() {
         clean_session = true;
         client_id = Uuid::new_v4().to_string();
     }
@@ -59,7 +59,7 @@ pub fn execute_connect(
         connack.session_present = false;
         connack.return_code = 1; // unacceptable protocol level
     }
-    if connect.client_id.len() == 0 && !connect.clean_session {
+    if connect.client_id.is_empty() && !connect.clean_session {
         connack.session_present = false;
         connack.return_code = 2; // identifier rejected
     }
@@ -70,16 +70,16 @@ pub fn execute_connect(
     );
     connack.write_to(&mut client_session.tcp_stream).ok();
 
-    return Ok(arc);
+    Ok(arc)
 }
 
 fn manage_session(
     mutex: &mut MutexGuard<Context>,
-    client_id: &String,
+    client_id: &str,
     connect_clean_session: bool,
     tcp_stream: TcpStream,
 ) -> (ClientSession, bool) {
-    let option_session = mutex.get_from_session_map(&client_id);
+    let option_session = mutex.get_from_session_map(client_id);
 
     let new_client_session;
     let mut session_present = false;
@@ -89,15 +89,15 @@ fn manage_session(
 
         // We should not restore session if clean_session is set to 1
         if connect_clean_session || old_session.clean_session {
-            new_client_session = ClientSession::create(tcp_stream, client_id.clone());
+            new_client_session = ClientSession::create(tcp_stream, client_id.to_string());
         } else {
             new_client_session =
-                ClientSession::restore_session(old_session, tcp_stream, client_id.clone());
+                ClientSession::restore_session(old_session, tcp_stream, client_id.to_string());
             session_present = true;
         }
         drop(locked_client_session);
     } else {
-        new_client_session = ClientSession::create(tcp_stream, client_id.clone());
+        new_client_session = ClientSession::create(tcp_stream, client_id.to_string());
     }
-    return (new_client_session, session_present);
+    (new_client_session, session_present)
 }

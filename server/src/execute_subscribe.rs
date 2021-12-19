@@ -21,9 +21,9 @@ pub fn execute_subscribe(
                     topic: topic.topic_filter.clone(),
                     qos: topic.qos,
                 });
-            result.push(topic.qos.clone());
+            result.push(topic.qos);
         } else {
-            result.push(0x80 as u8);
+            result.push(0x80_u8);
         }
     }
 
@@ -43,12 +43,12 @@ pub fn execute_subscribe(
 }
 
 fn is_valid_topic(topic: String) -> bool {
-    let split_topic_name: Vec<&str> = topic.split("/").collect();
+    let split_topic_name: Vec<&str> = topic.split('/').collect();
     let wrong_semantic = split_topic_name
         .iter()
         .any(|&string| (string.contains('#') || string.contains('+')) && string.len() >= 2);
-    if topic.len() < 1 || wrong_semantic {
+    if topic.is_empty() || wrong_semantic {
         return false;
     }
-    return true;
+    true
 }

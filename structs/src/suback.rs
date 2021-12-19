@@ -16,15 +16,15 @@ impl Suback {
 
         let msb = self.packet_identifier_msb.to_be_bytes();
         let lsb = self.packet_identifier_lsb.to_be_bytes();
-        stream.write(&msb)?;
-        stream.write(&lsb)?;
+        stream.write_all(&msb)?;
+        stream.write_all(&lsb)?;
 
         for codes in &self.code {
             buf_vector.push(codes.to_be_bytes());
         }
 
         for value in buf_vector {
-            stream.write(&value)?;
+            stream.write_all(&value)?;
         }
         Ok(())
     }
@@ -46,8 +46,8 @@ impl Suback {
 
     pub fn read_from(stream: &mut dyn Read, fixed_header: &FixedHeader) -> std::io::Result<Suback> {
         let mut buffer = [0u8];
-        let mut remaining_length = fixed_header.remaining_length.clone();
-        remaining_length = remaining_length - 2 as u32;
+        let mut remaining_length = fixed_header.remaining_length;
+        remaining_length -= 2_u32;
 
         stream.read_exact(&mut buffer)?;
         let packet_identifier_msb = u8::from_be_bytes(buffer);
@@ -65,9 +65,9 @@ impl Suback {
             stream.read_exact(&mut buffer)?;
             let code = u8::from_be_bytes(buffer);
             //codes.push(&code);
-            suback.code.push(code.clone());
+            suback.code.push(code);
 
-            remaining_length = remaining_length - 1 as u32;
+            remaining_length -= 1_u32;
         }
 
         Ok(suback)

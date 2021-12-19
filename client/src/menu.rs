@@ -36,9 +36,7 @@ fn send_publish(server_session: Arc<Mutex<ServerSession>>) -> std::io::Result<()
     let dup_flag = get_bool_stdin_line("Ingrese el dup flag: ");
     let qos = u8::from_str(get_string_stdin_line("Ingrese el nivel de QoS: ").trim()).unwrap();
     let retain_flag = get_bool_stdin_line("Ingrese el retain_flag: ");
-    let payload = get_string_stdin_line("Ingrese el payload: ")
-        .to_string()
-        .into_bytes();
+    let payload = get_string_stdin_line("Ingrese el payload: ").into_bytes();
 
     let publish = Publish {
         dup_flag,
@@ -99,7 +97,7 @@ fn send_subscribe(server_session: Arc<Mutex<ServerSession>>) -> std::io::Result<
     });
     loop {
         let topic_name = get_string_stdin_line("Ingresá el nombre del tópico o enter para salir: ");
-        if topic_name == "" {
+        if topic_name.is_empty() {
             break;
         }
         let qos = u8::from_str(get_string_stdin_line("Ingresá el nivel de QoS: ").trim()).unwrap();
@@ -137,7 +135,7 @@ fn get_string_stdin_line(input_string: &str) -> String {
         .read_line(&mut input)
         .expect("Did not enter a correct string");
     input.pop();
-    return input;
+    input
 }
 
 fn get_bool_stdin_line(input_string: &str) -> bool {
@@ -148,5 +146,5 @@ fn get_bool_stdin_line(input_string: &str) -> bool {
         .read_line(&mut input)
         .expect("Did not enter a correct string");
     input.pop();
-    return input == "true";
+    input == "true"
 }

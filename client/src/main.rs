@@ -23,7 +23,7 @@ fn main() -> Result<(), ()> {
         .with_writer(non_blocking)
         .finish();
     tracing::subscriber::set_global_default(subscriber).expect("Setting default subscriber failed");
-    client_run(&config.port.to_string()).unwrap();
+    client_run(&config.port).unwrap();
     Ok(())
 }
 
@@ -41,7 +41,7 @@ fn client_run(address: &str) -> std::io::Result<()> {
         menu_start(clone).ok();
     });
 
-    read_messages(arch.clone())?;
+    read_messages(arch)?;
 
     Ok(())
 }

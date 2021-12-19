@@ -19,11 +19,11 @@ use crate::server_client::ServerSession;
 
 pub fn read_messages(server_session: Arc<Mutex<ServerSession>>) -> std::io::Result<()> {
     loop {
-        if there_are_messages(server_session.clone()) {
-            if read_one_message(server_session.clone()).is_err() {
-                println!("Fin lectura de stream");
-                break;
-            }
+        if there_are_messages(server_session.clone())
+            && read_one_message(server_session.clone()).is_err()
+        {
+            println!("Fin lectura de stream");
+            break;
         }
     }
     Ok(())
@@ -48,7 +48,7 @@ pub fn read_one_message(arc_server_session: Arc<Mutex<ServerSession>>) -> std::i
 
 fn there_are_messages(arc_server_session: Arc<Mutex<ServerSession>>) -> bool {
     let server_session = arc_server_session.as_ref().lock().ok().unwrap();
-    return there_are_messages_stream(&server_session.tcp_stream);
+    there_are_messages_stream(&server_session.tcp_stream)
 }
 
 fn there_are_messages_stream(tcp_stream: &TcpStream) -> bool {
@@ -61,7 +61,7 @@ fn there_are_messages_stream(tcp_stream: &TcpStream) -> bool {
         return false;
     }
     tcp_stream.set_read_timeout(None).ok();
-    return peek.unwrap() != 0;
+    peek.unwrap() != 0
 }
 
 fn handle_connack(server_session: &mut ServerSession, _fixed_header: &FixedHeader) {

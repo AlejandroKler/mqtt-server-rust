@@ -1,5 +1,7 @@
 use std::net::TcpStream;
 
+/// Contains client's data
+
 #[derive(Debug)]
 pub struct ClientSession {
     pub client_id: String,
@@ -31,6 +33,7 @@ impl ClientSession {
         }
     }
 
+    /// Restores client session data keeping older client session subscriptions
     pub fn restore_session(other_client_session: &ClientSession, tcp_stream: TcpStream, client_id: String) -> ClientSession {
         let mut new = ClientSession::create(tcp_stream, client_id);
         for subscription in &other_client_session.subscriptions {
@@ -43,6 +46,8 @@ impl ClientSession {
         new
     }
 }
+
+/// Contains client's topic's subscriptions
 
 #[derive(Debug)]
 pub struct Subscription {

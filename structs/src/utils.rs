@@ -1,5 +1,7 @@
 use std::io::{Read, Write};
 
+/// Read from stream size bytes and return the content string
+
 pub fn read_string_from_stream(stream: &mut dyn Read, size: u8) -> String {
     let mut str_buf = vec![0; size as usize];
     stream
@@ -8,6 +10,8 @@ pub fn read_string_from_stream(stream: &mut dyn Read, size: u8) -> String {
     let str = std::str::from_utf8(&str_buf).expect("Error al leer el protocolo");
     return str.to_string();
 }
+
+/// Write a string to the stream
 
 pub fn write_encoded_string(stream: &mut dyn Write, text: &String) {
     let len = (text.len() as u16).to_be_bytes();

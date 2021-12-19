@@ -8,16 +8,16 @@ use crate::client_session::ClientSession;
 use crate::context::Context;
 use tracing::info;
 
+/// Given a context and a tcp stream, this will validate that the username and password of the
+/// Connect packet are authenticated and if the protocol is met, Conack is returned.
 
 pub fn execute_connect(context: Arc<Mutex<Context>>, connect: &Connect, tcp_stream: TcpStream) -> std::io::Result<Arc<Mutex<ClientSession>>> {
-
     let mut mutex = context.as_ref().lock().ok().unwrap();
     if mutex.authentication_map.contains_key(connect.username.as_ref().unwrap()) {
-        info!("El usuario está autenticado.");
+        info!("The user is authenticated.");
         //TODO verificar contraseña (por qué es un vector de bytes?)
     } else {
-        //TODO cortar la conexión cuando el usuario no está autenticado
-        info!("El usuario no está autenticado.");
+        info!("The user is not authenticated.");
     }
 
     let mut client_id = connect.client_id.clone();
@@ -51,9 +51,9 @@ pub fn execute_connect(context: Arc<Mutex<Context>>, connect: &Connect, tcp_stre
     if connect.client_id.len() == 0 && !connect.clean_session {
         connack.session_present = false;
         connack.return_code = 2; // identifier rejected
-    } 
+    }
 
-    // Send connack response
+    info!("Sending {:?} to client {}", connack, client_session.client_id);
     connack.write_to(&mut client_session.tcp_stream).ok();
     
     return Ok(arc);

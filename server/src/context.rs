@@ -2,6 +2,8 @@ use std::{collections::HashMap, sync::{Arc, Mutex}};
 
 use crate::client_session::ClientSession;
 
+/// Contains server context and an authentication map with authenticated clients.
+
 #[derive(Debug)]
 pub struct Context {
     pub session_map : HashMap<String, Arc<Mutex<ClientSession>>>,

@@ -1,7 +1,11 @@
 use structs::unsuback::Unsuback;
 use structs::unsubscribe::Unsubscribe;
+use tracing::info;
 
 use crate::client_session::ClientSession;
+
+/// Given an Unsubscribe and a ClientSession, this will remove the desired topic from
+/// the user's topics list, returning Unsuback.
 
 pub fn execute_unsubscribe(unsubscribe: &Unsubscribe, client_session: &mut ClientSession) {
     for topic in &unsubscribe.payload {
@@ -15,5 +19,6 @@ pub fn execute_unsubscribe(unsubscribe: &Unsubscribe, client_session: &mut Clien
         packet_identifier_lsb: unsubscribe.packet_identifier_lsb
     };
 
+    info!("Sending {:?} to client {}", unsuback, client_session.client_id);
     unsuback.write_to(&mut client_session.tcp_stream).ok();
 }

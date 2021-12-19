@@ -15,6 +15,7 @@ use crate::{client_session::ClientSession, execute_connect::execute_connect, exe
 use crate::execute_disconnect::execute_disconnect;
 use crate::execute_unsubscribe::execute_unsubscribe;
 
+/// Read, if it exists, a message from the customer
 
 pub fn read_messages(context: Arc<Mutex<Context>>, client_session: Arc<Mutex<ClientSession>>) -> std::io::Result<()> {
     loop {
@@ -30,6 +31,8 @@ pub fn read_messages(context: Arc<Mutex<Context>>, client_session: Arc<Mutex<Cli
     }
     Ok(())
 }
+
+/// Read, if it exists, a Connect message.
 
 pub fn read_connect(context: Arc<Mutex<Context>>, mut tcp_stream: TcpStream) -> std::io::Result<Arc<Mutex<ClientSession>>> {
 
@@ -85,31 +88,31 @@ fn there_are_messages_stream(tcp_stream: &TcpStream) -> bool {
 
 fn handle_connect(context: Arc<Mutex<Context>>, mut tcp_stream: TcpStream, fixed_header: &FixedHeader) -> std::io::Result<Arc<Mutex<ClientSession>>> {
     let connect = Connect::read_from(&mut tcp_stream, fixed_header).unwrap();
-    info!("Recibió connect {:?}", connect);
+    info!("Received Connect {:?}", connect);
     return execute_connect(context, &connect, tcp_stream);
 }
 
 fn handle_pingreq(client_session: &mut ClientSession, _fixed_header: &FixedHeader) {
     let packet = Pingreq::read_from(&mut client_session.tcp_stream).unwrap();
-    println!("Recibió {:?} del cliente {}", packet, client_session.client_id);
+    info!("Received {:?} from client {}", packet, client_session.client_id);
     execute_pingreq(&packet, client_session);
 }
 
 fn handle_subscribe(_context: Arc<Mutex<Context>>, client_session: &mut ClientSession, fixed_header: &FixedHeader) {
     let packet = Subscribe::read_from(&mut client_session.tcp_stream, fixed_header).unwrap();
-    println!("Recibió {:?}", packet);
+    info!("Received {:?}", packet);
     execute_subscribe(&packet, client_session);
 }
 
 fn handle_unsubscribe(client_session: &mut ClientSession, fixed_header: &FixedHeader) {
     let packet = Unsubscribe::read_from(&mut client_session.tcp_stream, fixed_header).unwrap();
-    println!("Recibió {:?}", packet);
+    info!("Received {:?}", packet);
     execute_unsubscribe(&packet, client_session);
 }
 
 fn handle_publish(context: Arc<Mutex<Context>>, client_session: &mut ClientSession, fixed_header: &FixedHeader) {
     let packet = Publish::read_from(&mut client_session.tcp_stream, fixed_header).unwrap();
-    println!("Recibió {:?}", packet);
+    info!("Received {:?}", packet);
     execute_publish(context, &packet, client_session);
 }
 

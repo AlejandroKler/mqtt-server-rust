@@ -1,9 +1,11 @@
 use structs::suback::Suback;
 use structs::subscribe::Subscribe;
+use tracing::info;
 
 use crate::client_session::ClientSession;
 
-
+/// Given a Subscribe and a ClientSession, this will add to the user topics list the topic
+/// to which they want to subscribe with its QoS and returning Puback for each topic.
 
 pub fn execute_subscribe(subscribe: &Subscribe, client_session: &mut ClientSession) {
     let mut result = Vec::new();
@@ -26,6 +28,7 @@ pub fn execute_subscribe(subscribe: &Subscribe, client_session: &mut ClientSessi
         packet_identifier_lsb: subscribe.packet_identifier_lsb
     };
 
+    info!("Sending {:?} to client {}", suback, client_session.client_id);
     suback.write_to(&mut client_session.tcp_stream).ok();
 }
 

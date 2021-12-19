@@ -16,6 +16,7 @@ use std::thread;
 use structs::authenticated_map::get_authenticated_map;
 use tracing::Level;
 use tracing::info;
+use tracing::error;
 use tracing_subscriber::FmtSubscriber;
 use structs::config::Config;
 use crate::context::Context;
@@ -53,11 +54,11 @@ fn server_run(address: &str) -> std::io::Result<()> {
                     if let Ok(client_session) = read_connect(context_clone.clone(), tcp_stream) {
                         read_messages(context_clone.clone(), client_session).ok();
                     } else {
-                        println!("Connect fail");
+                        error!("Connect fail");
                     }                
                 });
             }
-            Err(error) => eprintln!("Error when tried to use stream. Error = {:?}", error),
+            Err(error) => error!("Error when tried to use stream. Error = {:?}", error),
         }
     }
     Ok(())

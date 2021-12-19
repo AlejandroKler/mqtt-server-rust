@@ -1,11 +1,15 @@
 use std::sync::{Mutex, Arc};
 use structs::puback::Puback;
+use tracing::info;
 
 use structs::publish::Publish;
 
 use crate::{client_session::ClientSession, context::Context};
 use crate::wildcard::{topic_match};
 
+/// Given a context, a Publish and a ClientSession, all the users topics are iterated
+/// to see if they coincide with the Publish topic, if it matches, the message is sent.
+/// If the QoS is equal to 1 then it returns Puback
 
 pub fn execute_publish(context: Arc<Mutex<Context>>, publish: &Publish, client_session: &mut ClientSession) {
     let topic = publish.topic_name.clone();
@@ -36,6 +40,7 @@ pub fn execute_publish(context: Arc<Mutex<Context>>, publish: &Publish, client_s
             packet_identifier_msb: publish.packet_identifier_msb,
             packet_identifier_lsb: publish.packet_identifier_lsb
         };
+        info!("Sending {:?} to client {}", puback, client_session.client_id);
         puback.write_to(&mut client_session.tcp_stream).ok();
     }
 }

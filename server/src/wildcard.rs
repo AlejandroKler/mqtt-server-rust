@@ -1,3 +1,5 @@
+/// Check if one topic matches another based on wilcards requirements of MQTT 3.1.1.
+
 pub fn topic_match(topic_name: &String, topic_subscribed: &String) -> bool {
     let mut split_topic_name: Vec<&str> = topic_name.split("/").collect();
     let mut split_topic_subscribed: Vec<&str> = topic_subscribed.split("/").collect();

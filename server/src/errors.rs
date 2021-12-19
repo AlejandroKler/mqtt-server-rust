@@ -1,10 +1,7 @@
 use std::{error, fmt};
 
-
 #[derive(Debug, Clone)]
-pub struct ShouldDisconnect {
-
-}
+pub struct ShouldDisconnect {}
 
 impl fmt::Display for ShouldDisconnect {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {

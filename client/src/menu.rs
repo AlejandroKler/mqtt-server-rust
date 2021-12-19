@@ -1,18 +1,20 @@
-use std::io::{stdin,stdout,Write};
+use crate::server_client::ServerSession;
+use std::io::{stdin, stdout, Write};
 use std::str::FromStr;
 use std::sync::{Arc, Mutex};
 use structs::connect::Connect;
 use structs::disconnect::Disconnect;
 use structs::publish::Publish;
 use structs::subscribe::{Subscribe, SubscribeTopic};
-use crate::server_client::ServerSession;
 
 pub fn menu_start(server_session: Arc<Mutex<ServerSession>>) -> std::io::Result<()> {
     loop {
         let mut input = String::new();
         println!("1- Connect \n2- Subscribe \n3- Publish\n8- Disconnect\n9- Exit");
         let _ = stdout().flush();
-        stdin().read_line(&mut input).expect("Did not enter a correct string");
+        stdin()
+            .read_line(&mut input)
+            .expect("Did not enter a correct string");
 
         match input.trim() {
             "1" => send_connect(server_session.clone())?,
@@ -20,7 +22,9 @@ pub fn menu_start(server_session: Arc<Mutex<ServerSession>>) -> std::io::Result<
             "3" => send_publish(server_session.clone())?,
             "8" => send_disconnect(server_session.clone())?,
             "9" => break,
-            _ => {println!("Wrong code")}
+            _ => {
+                println!("Wrong code")
+            }
         }
     }
 
@@ -32,7 +36,7 @@ fn send_publish(server_session: Arc<Mutex<ServerSession>>) -> std::io::Result<()
     let dup_flag = get_bool_stdin_line("Ingrese el dup flag: ");
     let qos = u8::from_str(get_string_stdin_line("Ingrese el nivel de QoS: ").trim()).unwrap();
     let retain_flag = get_bool_stdin_line("Ingrese el retain_flag: ");
-    let payload = get_string_stdin_line("Ingrese el payload: ").to_string().into_bytes();
+    let payload = get_string_stdin_line("Ingrese el payload: ").into_bytes();
 
     let publish = Publish {
         dup_flag,
@@ -41,7 +45,7 @@ fn send_publish(server_session: Arc<Mutex<ServerSession>>) -> std::io::Result<()
         topic_name,
         packet_identifier_msb: 0,
         packet_identifier_lsb: 10,
-        payload
+        payload,
     };
 
     let mut mutex = server_session.as_ref().lock().ok().unwrap();
@@ -61,7 +65,6 @@ fn send_connect(server_session: Arc<Mutex<ServerSession>>) -> std::io::Result<()
     let will_message = get_string_stdin_line("Will message: ");
     let qos = u8::from_str(get_string_stdin_line("QoS: ").trim()).unwrap();
 
-
     let connect = Connect {
         protocol: "MQTT".to_string(),
         protocol_level: 4,
@@ -73,7 +76,7 @@ fn send_connect(server_session: Arc<Mutex<ServerSession>>) -> std::io::Result<()
         will_retain,
         will_topic: Some(will_topic),
         will_message: Some(will_message.into_bytes()),
-        qos
+        qos,
     };
 
     let mut mutex = server_session.as_ref().lock().ok().unwrap();
@@ -82,29 +85,33 @@ fn send_connect(server_session: Arc<Mutex<ServerSession>>) -> std::io::Result<()
     Ok(())
 }
 
-
 fn send_subscribe(server_session: Arc<Mutex<ServerSession>>) -> std::io::Result<()> {
     let mut subscribe_topics = Vec::new();
 
     let topic_name = get_string_stdin_line("Ingresá el nombre del tópico: ");
     let qos = u8::from_str(get_string_stdin_line("Ingresá el nivel de QoS: ").trim()).unwrap();
 
-    subscribe_topics.push(SubscribeTopic { topic_filter: topic_name, qos });
+    subscribe_topics.push(SubscribeTopic {
+        topic_filter: topic_name,
+        qos,
+    });
     loop {
         let topic_name = get_string_stdin_line("Ingresá el nombre del tópico o enter para salir: ");
-        if topic_name == "" {
+        if topic_name.is_empty() {
             break;
         }
         let qos = u8::from_str(get_string_stdin_line("Ingresá el nivel de QoS: ").trim()).unwrap();
 
-        subscribe_topics.push(SubscribeTopic { topic_filter: topic_name, qos });
+        subscribe_topics.push(SubscribeTopic {
+            topic_filter: topic_name,
+            qos,
+        });
     }
 
     let subscribe = Subscribe {
         payload: subscribe_topics,
         packet_identifier_msb: 0,
         packet_identifier_lsb: 0,
-        
     };
 
     let mut mutex = server_session.as_ref().lock().ok().unwrap();
@@ -114,7 +121,7 @@ fn send_subscribe(server_session: Arc<Mutex<ServerSession>>) -> std::io::Result<
 }
 
 fn send_disconnect(server_session: Arc<Mutex<ServerSession>>) -> std::io::Result<()> {
-    let d = Disconnect{};
+    let d = Disconnect {};
     let mut mutex = server_session.as_ref().lock().ok().unwrap();
     d.write_to(&mut mutex.tcp_stream)?;
     Ok(())
@@ -124,16 +131,20 @@ fn get_string_stdin_line(input_string: &str) -> String {
     let mut input = String::new();
     println!("{}", input_string);
     let _ = stdout().flush();
-    stdin().read_line(&mut input).expect("Did not enter a correct string");
+    stdin()
+        .read_line(&mut input)
+        .expect("Did not enter a correct string");
     input.pop();
-    return input;
+    input
 }
 
 fn get_bool_stdin_line(input_string: &str) -> bool {
     let mut input = String::new();
     println!("{}", input_string);
     let _ = stdout().flush();
-    stdin().read_line(&mut input).expect("Did not enter a correct string");
+    stdin()
+        .read_line(&mut input)
+        .expect("Did not enter a correct string");
     input.pop();
-    return input == "true";
+    input == "true"
 }

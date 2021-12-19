@@ -9,9 +9,7 @@ pub struct Connack {
 }
 
 impl Connack {
-
     pub fn read_from(stream: &mut dyn Read) -> std::io::Result<Connack> {
-
         // Session present
         let mut buffer = [0u8];
         stream.read_exact(&mut buffer)?;
@@ -23,14 +21,13 @@ impl Connack {
         stream.read_exact(&mut buffer)?;
         let return_code = u8::from_be_bytes(buffer);
 
-        return Ok(Connack{
+        Ok(Connack {
             session_present,
-            return_code
-        });
+            return_code,
+        })
     }
 
     pub fn write_to(&self, stream: &mut dyn Write) -> std::io::Result<()> {
-
         self.write_fixed_header(stream)?;
 
         // Session present
@@ -48,7 +45,7 @@ impl Connack {
 
     fn write_fixed_header(&self, stream: &mut dyn Write) -> std::io::Result<()> {
         let remaining_length = 2; // Variable header
-        let fixed_header= FixedHeader{
+        let fixed_header = FixedHeader {
             packet_type: CONNACK_PACKET_TYPE,
             flags: 0,
             remaining_length: remaining_length as u32,
@@ -56,7 +53,6 @@ impl Connack {
         fixed_header.write_to(stream)?;
         Ok(())
     }
-
 }
 
 #[cfg(test)]
@@ -72,7 +68,7 @@ mod tests {
         // Given
         let packet = Connack {
             session_present: true,
-            return_code: 18u8
+            return_code: 18u8,
         };
 
         // When

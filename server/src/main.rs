@@ -1,26 +1,27 @@
-mod context;
 mod client_session;
-mod read_message;
+mod context;
+mod errors;
+mod execute_connect;
+mod execute_disconnect;
 mod execute_pingreq;
 mod execute_publish;
-mod execute_connect;
 mod execute_subscribe;
-mod wildcard;
-mod execute_disconnect;
 mod execute_unsubscribe;
-mod errors;
+mod read_message;
+mod wildcard;
 
+use crate::context::Context;
+use crate::read_message::{read_connect, read_messages};
 use std::collections::HashMap;
-use std::net::{TcpListener};
+use std::net::TcpListener;
 use std::sync::{Arc, Mutex};
 use std::thread;
 use structs::authenticated_map::get_authenticated_map;
-use tracing::Level;
-use tracing::info;
-use tracing_subscriber::FmtSubscriber;
 use structs::config::Config;
-use crate::context::Context;
-use crate::read_message::{read_connect, read_messages};
+use tracing::error;
+use tracing::info;
+use tracing::Level;
+use tracing_subscriber::FmtSubscriber;
 
 fn main() -> Result<(), ()> {
     let config = Config::get_config().unwrap();
@@ -32,10 +33,9 @@ fn main() -> Result<(), ()> {
         .finish();
     tracing::subscriber::set_global_default(subscriber).expect("Setting default subscriber failed");
 
-    server_run(&config.port.to_owned()).expect("Error trying to run server");
+    server_run(&config.port).expect("Error trying to run server");
     Ok(())
 }
-
 
 fn server_run(address: &str) -> std::io::Result<()> {
     info!("Server running on port {}", address.to_string());
@@ -43,7 +43,7 @@ fn server_run(address: &str) -> std::io::Result<()> {
     let authenticated_map = get_authenticated_map();
     let context = Arc::new(Mutex::new(Context {
         session_map: HashMap::new(),
-        authentication_map: authenticated_map
+        authentication_map: authenticated_map,
     }));
 
     for stream in listener.incoming() {
@@ -52,13 +52,13 @@ fn server_run(address: &str) -> std::io::Result<()> {
                 let context_clone = context.clone();
                 thread::spawn(move || {
                     if let Ok(client_session) = read_connect(context_clone.clone(), tcp_stream) {
-                        read_messages(context_clone.clone(), client_session).ok();
+                        read_messages(context_clone, client_session).ok();
                     } else {
-                        println!("Connect fail");
-                    }                
+                        error!("Connect fail");
+                    }
                 });
             }
-            Err(error) => eprintln!("Error when tried to use stream. Error = {:?}", error),
+            Err(error) => error!("Error when tried to use stream. Error = {:?}", error),
         }
     }
     Ok(())

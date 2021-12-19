@@ -1,11 +1,13 @@
-use crate::{fixed_header::FixedHeader, packet_type::UNSUBSCRIBE_PACKET_TYPE, utils::read_string_from_stream};
+use crate::{
+    fixed_header::FixedHeader, packet_type::UNSUBSCRIBE_PACKET_TYPE, utils::read_string_from_stream,
+};
 use std::io::{Read, Write};
 
 #[derive(Debug, PartialEq)]
 pub struct Unsubscribe {
     pub payload: Vec<UnsubscribeTopic>,
-    pub packet_identifier_msb : u8,
-    pub packet_identifier_lsb : u8
+    pub packet_identifier_msb: u8,
+    pub packet_identifier_lsb: u8,
 }
 
 #[derive(Debug, PartialEq)]
@@ -19,8 +21,8 @@ impl Unsubscribe {
 
         let packet_identifier_msb = self.packet_identifier_msb.to_be_bytes();
         let packet_identifier_lsb = self.packet_identifier_lsb.to_be_bytes();
-        stream.write(&packet_identifier_msb)?;
-        stream.write(&packet_identifier_lsb)?;
+        stream.write_all(&packet_identifier_msb)?;
+        stream.write_all(&packet_identifier_lsb)?;
 
         for unsubscribe_topic in &self.payload {
             unsubscribe_topic
@@ -36,7 +38,7 @@ impl Unsubscribe {
             remaining_length += 3 + unsubscribe_topic.topic_filter.len();
         }
 
-        let fixed_header= FixedHeader{
+        let fixed_header = FixedHeader {
             packet_type: UNSUBSCRIBE_PACKET_TYPE,
             flags: 0,
             remaining_length: remaining_length as u32,
@@ -45,7 +47,10 @@ impl Unsubscribe {
         Ok(())
     }
 
-    pub fn read_from(stream: &mut dyn Read, fixed_header: &FixedHeader) -> std::io::Result<Unsubscribe> {
+    pub fn read_from(
+        stream: &mut dyn Read,
+        fixed_header: &FixedHeader,
+    ) -> std::io::Result<Unsubscribe> {
         let mut buffer = [0u8];
         stream.read_exact(&mut buffer)?;
         let packet_identifier_msb = u8::from_be_bytes(buffer);
@@ -54,30 +59,30 @@ impl Unsubscribe {
 
         let mut payload: Vec<UnsubscribeTopic> = Vec::new();
 
-        let mut remaining_length = fixed_header.remaining_length.clone();
+        let mut remaining_length = fixed_header.remaining_length;
         remaining_length -= 2; // variable header + msb + lsb
         while remaining_length > 0 {
             let unsubscribe_topic = UnsubscribeTopic::read_from(stream)?;
-            remaining_length = remaining_length - unsubscribe_topic.size() as u32;
+            remaining_length -= unsubscribe_topic.size() as u32;
             payload.push(unsubscribe_topic);
         }
 
         Ok(Unsubscribe {
             payload,
             packet_identifier_msb,
-            packet_identifier_lsb
+            packet_identifier_lsb,
         })
     }
 }
 
 impl UnsubscribeTopic {
     pub fn write_to(&self, stream: &mut dyn Write) -> std::io::Result<()> {
-        let msb = (0 as u8).to_be_bytes();
+        let msb = 0_u8.to_be_bytes();
         let lsb = (self.topic_filter.len() as u8).to_be_bytes();
-        stream.write(&msb)?;
-        stream.write(&lsb)?;
+        stream.write_all(&msb)?;
+        stream.write_all(&lsb)?;
 
-        stream.write(&self.topic_filter.as_bytes())?;
+        stream.write_all(self.topic_filter.as_bytes())?;
 
         Ok(())
     }
@@ -97,16 +102,16 @@ impl UnsubscribeTopic {
     }
 
     pub fn size(&self) -> usize {
-        return self.topic_filter.len() + 2;
+        self.topic_filter.len() + 2
     }
 }
 
 #[cfg(test)]
 mod tests {
 
-    use std::io::Cursor;
     use crate::fixed_header::FixedHeader;
     use crate::unsubscribe::{Unsubscribe, UnsubscribeTopic};
+    use std::io::Cursor;
 
     #[test]
     fn parse() {
@@ -116,15 +121,15 @@ mod tests {
         let fixed_header = FixedHeader {
             packet_type: 10,
             flags: 0,
-            remaining_length: (2 + 9 + 9)
+            remaining_length: (2 + 9 + 9),
         };
 
         let unsubscribe_topic_1 = UnsubscribeTopic {
-            topic_filter: "topic/1".to_string()
+            topic_filter: "topic/1".to_string(),
         };
 
         let unsubscribe_topic_2 = UnsubscribeTopic {
-            topic_filter: "topic/2".to_string()
+            topic_filter: "topic/2".to_string(),
         };
 
         let mut payload = Vec::new();
@@ -134,7 +139,7 @@ mod tests {
         let packet = Unsubscribe {
             payload: payload,
             packet_identifier_msb: 0,
-            packet_identifier_lsb: 10
+            packet_identifier_lsb: 10,
         };
 
         // When

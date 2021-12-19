@@ -1,25 +1,35 @@
-use std::{sync::{Arc, Mutex}, net::TcpStream, time::Duration};
+use std::{
+    net::TcpStream,
+    sync::{Arc, Mutex},
+    time::Duration,
+};
 
-use structs::{connack::Connack, fixed_header::FixedHeader, packet_type::{CONNACK_PACKET_TYPE, PUBLISH_PACKET_TYPE, PUBACK_PACKET_TYPE, SUBACK_PACKET_TYPE}, publish::Publish};
 use structs::puback::Puback;
 use structs::suback::Suback;
+use structs::{
+    connack::Connack,
+    fixed_header::FixedHeader,
+    packet_type::{
+        CONNACK_PACKET_TYPE, PUBACK_PACKET_TYPE, PUBLISH_PACKET_TYPE, SUBACK_PACKET_TYPE,
+    },
+    publish::Publish,
+};
 
 use crate::server_client::ServerSession;
 
 pub fn read_messages(server_session: Arc<Mutex<ServerSession>>) -> std::io::Result<()> {
     loop {
-        if there_are_messages(server_session.clone()) {
-            if read_one_message(server_session.clone()).is_err() {
-                println!("Fin lectura de stream");
-                break;
-            }
+        if there_are_messages(server_session.clone())
+            && read_one_message(server_session.clone()).is_err()
+        {
+            println!("Fin lectura de stream");
+            break;
         }
     }
     Ok(())
 }
 
 pub fn read_one_message(arc_server_session: Arc<Mutex<ServerSession>>) -> std::io::Result<()> {
-
     let mut server_session = arc_server_session.as_ref().lock().ok().unwrap();
 
     let fixed_header = FixedHeader::read_from(&mut server_session.tcp_stream)?;
@@ -29,32 +39,35 @@ pub fn read_one_message(arc_server_session: Arc<Mutex<ServerSession>>) -> std::i
         PUBACK_PACKET_TYPE => handle_puback(&mut server_session),
         PUBLISH_PACKET_TYPE => handle_publish(&mut server_session, &fixed_header),
         SUBACK_PACKET_TYPE => handle_suback(&mut server_session, &fixed_header),
-        _ => {println!("No encontre el mensaje")}
+        _ => {
+            println!("No encontre el mensaje")
+        }
     }
     Ok(())
 }
 
 fn there_are_messages(arc_server_session: Arc<Mutex<ServerSession>>) -> bool {
     let server_session = arc_server_session.as_ref().lock().ok().unwrap();
-    return there_are_messages_stream(&server_session.tcp_stream);
+    there_are_messages_stream(&server_session.tcp_stream)
 }
 
 fn there_are_messages_stream(tcp_stream: &TcpStream) -> bool {
-    tcp_stream.set_read_timeout(Some(Duration::new(0 , 100))).ok();
+    tcp_stream
+        .set_read_timeout(Some(Duration::new(0, 100)))
+        .ok();
     let mut buf = [0u8; 1];
     let peek = tcp_stream.peek(&mut buf);
     if peek.is_err() {
         return false;
     }
     tcp_stream.set_read_timeout(None).ok();
-    return peek.unwrap() != 0;
+    peek.unwrap() != 0
 }
 
 fn handle_connack(server_session: &mut ServerSession, _fixed_header: &FixedHeader) {
     let packet = Connack::read_from(&mut server_session.tcp_stream).unwrap();
     println!("Recibió {:?}", packet);
 }
-
 
 fn handle_publish(server_session: &mut ServerSession, fixed_header: &FixedHeader) {
     let packet = Publish::read_from(&mut server_session.tcp_stream, fixed_header).unwrap();

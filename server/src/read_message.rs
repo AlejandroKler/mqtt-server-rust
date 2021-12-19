@@ -1,5 +1,5 @@
 
-use std::{sync::{Arc, Mutex}, net::TcpStream, time::Duration};
+use std::{sync::{Arc, Mutex}, net::TcpStream, time::Duration, error};
 use std::net::Shutdown;
 use structs::{connect::Connect, fixed_header::FixedHeader, packet_type::{
     CONNECT_PACKET_TYPE,

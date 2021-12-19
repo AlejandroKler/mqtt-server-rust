@@ -1,5 +1,6 @@
 
 use std::{sync::{Arc, Mutex}, net::TcpStream, time::Duration};
+use std::net::Shutdown;
 use structs::{connect::Connect, fixed_header::FixedHeader, packet_type::{
     CONNECT_PACKET_TYPE,
     PINGREQ_PACKET_TYPE,
@@ -20,13 +21,18 @@ use crate::execute_unsubscribe::execute_unsubscribe;
 pub fn read_messages(context: Arc<Mutex<Context>>, client_session: Arc<Mutex<ClientSession>>) -> std::io::Result<()> {
     loop {
         if there_are_messages(client_session.clone()) {
-            if read_one_message(context.clone(), client_session.clone()).is_err() {
-                let mut lock = client_session.lock();
-                let session = lock.as_deref_mut().ok().unwrap();
-                session.connected = false;
-                info!("Disconnected client {}", session.client_id);
-                break;
-            }   
+            match read_one_message(context.clone(), client_session.clone()) {
+                Ok(_) => continue,
+                Err(_) => {
+                    // TODO chequear si el error es de ShouldDisconnect
+                    let mut lock = client_session.lock();
+                    let session = lock.as_deref_mut().ok().unwrap();
+                    session.connected = false;
+                    session.tcp_stream.shutdown(Shutdown::Both).unwrap();
+                    info!("Disconnected client {}", session.client_id);
+                    break;
+                },
+            }
         }
     }
     Ok(())
@@ -53,18 +59,18 @@ pub fn read_connect(context: Arc<Mutex<Context>>, mut tcp_stream: TcpStream) -> 
     panic!("to do");
 }
 
-fn read_one_message(context: Arc<Mutex<Context>>, arc_client_session: Arc<Mutex<ClientSession>>) -> std::io::Result<()> {
+fn read_one_message(context: Arc<Mutex<Context>>, arc_client_session: Arc<Mutex<ClientSession>>) -> std::result::Result<(), Box<dyn error::Error>> {
 
     let mut client_session = arc_client_session.as_ref().lock().ok().unwrap();
 
     let fixed_header = FixedHeader::read_from(&mut client_session.tcp_stream)?;
 
     match fixed_header.packet_type {
-        SUBSCRIBE_PACKET_TYPE => handle_subscribe(context, &mut client_session, &fixed_header),
-        UNSUBSCRIBE_PACKET_TYPE => handle_unsubscribe(&mut client_session, &fixed_header),
-        PINGREQ_PACKET_TYPE => handle_pingreq(&mut client_session, &fixed_header),
-        PUBLISH_PACKET_TYPE => handle_publish(context, &mut client_session, &fixed_header),
-        DISCONNECT_PACKET_TYPE => handle_disconnect(context, &mut client_session),
+        SUBSCRIBE_PACKET_TYPE => handle_subscribe(context, &mut client_session, &fixed_header)?,
+        UNSUBSCRIBE_PACKET_TYPE => handle_unsubscribe(&mut client_session, &fixed_header)?,
+        PINGREQ_PACKET_TYPE => handle_pingreq(&mut client_session, &fixed_header)?,
+        PUBLISH_PACKET_TYPE => handle_publish(context, &mut client_session, &fixed_header)?,
+        DISCONNECT_PACKET_TYPE => handle_disconnect(context, &mut client_session)?,
         _ => {}
     }
     Ok(())
@@ -87,37 +93,37 @@ fn there_are_messages_stream(tcp_stream: &TcpStream) -> bool {
 }
 
 fn handle_connect(context: Arc<Mutex<Context>>, mut tcp_stream: TcpStream, fixed_header: &FixedHeader) -> std::io::Result<Arc<Mutex<ClientSession>>> {
-    let connect = Connect::read_from(&mut tcp_stream, fixed_header).unwrap();
+    let connect = Connect::read_from(&mut tcp_stream, fixed_header)?;
     info!("Received Connect {:?}", connect);
     return execute_connect(context, &connect, tcp_stream);
 }
 
-fn handle_pingreq(client_session: &mut ClientSession, _fixed_header: &FixedHeader) {
-    let packet = Pingreq::read_from(&mut client_session.tcp_stream).unwrap();
+fn handle_pingreq(client_session: &mut ClientSession, _fixed_header: &FixedHeader) -> std::io::Result<()> {
+    let packet = Pingreq::read_from(&mut client_session.tcp_stream)?;
     info!("Received {:?} from client {}", packet, client_session.client_id);
-    execute_pingreq(&packet, client_session);
+    return execute_pingreq(&packet, client_session);
 }
 
-fn handle_subscribe(_context: Arc<Mutex<Context>>, client_session: &mut ClientSession, fixed_header: &FixedHeader) {
-    let packet = Subscribe::read_from(&mut client_session.tcp_stream, fixed_header).unwrap();
+fn handle_subscribe(_context: Arc<Mutex<Context>>, client_session: &mut ClientSession, fixed_header: &FixedHeader) -> std::io::Result<()> {
+    let packet = Subscribe::read_from(&mut client_session.tcp_stream, fixed_header)?;
     info!("Received {:?}", packet);
-    execute_subscribe(&packet, client_session);
+    return execute_subscribe(&packet, client_session);
 }
 
-fn handle_unsubscribe(client_session: &mut ClientSession, fixed_header: &FixedHeader) {
-    let packet = Unsubscribe::read_from(&mut client_session.tcp_stream, fixed_header).unwrap();
+fn handle_unsubscribe(client_session: &mut ClientSession, fixed_header: &FixedHeader) -> std::io::Result<()> {
+    let packet = Unsubscribe::read_from(&mut client_session.tcp_stream, fixed_header)?;
     info!("Received {:?}", packet);
-    execute_unsubscribe(&packet, client_session);
+    return execute_unsubscribe(&packet, client_session);
 }
 
-fn handle_publish(context: Arc<Mutex<Context>>, client_session: &mut ClientSession, fixed_header: &FixedHeader) {
-    let packet = Publish::read_from(&mut client_session.tcp_stream, fixed_header).unwrap();
+fn handle_publish(context: Arc<Mutex<Context>>, client_session: &mut ClientSession, fixed_header: &FixedHeader) -> std::io::Result<()> {
+    let packet = Publish::read_from(&mut client_session.tcp_stream, fixed_header)?;
     info!("Received {:?}", packet);
-    execute_publish(context, &packet, client_session);
+    return execute_publish(context, &packet, client_session);
 }
 
-fn handle_disconnect(context: Arc<Mutex<Context>>, client_session: &mut ClientSession) {
-    let _packet = Disconnect::read_from(&mut client_session.tcp_stream).unwrap();
-    println!("Desconectó client {:?}", client_session.client_id);
-    execute_disconnect(context, client_session);
+fn handle_disconnect(context: Arc<Mutex<Context>>, client_session: &mut ClientSession) -> std::result::Result<(), Box<dyn error::Error>> {
+    let packet = Disconnect::read_from(&mut client_session.tcp_stream)?;
+    info!("Received {:?} from client: {:?}", packet, client_session.client_id);
+    return execute_disconnect(context, client_session);
 }

@@ -2,6 +2,7 @@ use std::io::{stdin,stdout,Write};
 use std::str::FromStr;
 use std::sync::{Arc, Mutex};
 use structs::connect::Connect;
+use structs::disconnect::Disconnect;
 use structs::publish::Publish;
 use structs::subscribe::{Subscribe, SubscribeTopic};
 use crate::server_client::ServerSession;
@@ -9,7 +10,7 @@ use crate::server_client::ServerSession;
 pub fn menu_start(server_session: Arc<Mutex<ServerSession>>) -> std::io::Result<()> {
     loop {
         let mut input = String::new();
-        println!("1- Connect \n2- Subscribe \n3- Publish\n9- Exit");
+        println!("1- Connect \n2- Subscribe \n3- Publish\n8- Disconnect\n9- Exit");
         let _ = stdout().flush();
         stdin().read_line(&mut input).expect("Did not enter a correct string");
 
@@ -17,6 +18,7 @@ pub fn menu_start(server_session: Arc<Mutex<ServerSession>>) -> std::io::Result<
             "1" => send_connect(server_session.clone())?,
             "2" => send_subscribe(server_session.clone())?,
             "3" => send_publish(server_session.clone())?,
+            "8" => send_disconnect(server_session.clone())?,
             "9" => break,
             _ => {println!("Wrong code")}
         }
@@ -99,12 +101,22 @@ fn send_subscribe(server_session: Arc<Mutex<ServerSession>>) -> std::io::Result<
     }
 
     let subscribe = Subscribe {
-        payload: subscribe_topics
+        payload: subscribe_topics,
+        packet_identifier_msb: 0,
+        packet_identifier_lsb: 0,
+        
     };
 
     let mut mutex = server_session.as_ref().lock().ok().unwrap();
     subscribe.write_to(&mut mutex.tcp_stream)?;
 
+    Ok(())
+}
+
+fn send_disconnect(server_session: Arc<Mutex<ServerSession>>) -> std::io::Result<()> {
+    let d = Disconnect{};
+    let mut mutex = server_session.as_ref().lock().ok().unwrap();
+    d.write_to(&mut mutex.tcp_stream)?;
     Ok(())
 }
 

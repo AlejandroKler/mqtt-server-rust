@@ -1,7 +1,7 @@
 use std::io::{Read, Write};
 use crate::fixed_header::FixedHeader;
 use crate::packet_type::PUBLISH_PACKET_TYPE;
-use crate::utils::read_string_from_stream;
+use crate::utils::read_encoded_string;
 
 #[derive(Debug)]
 pub struct Publish {
@@ -28,8 +28,10 @@ impl Publish {
         buf_vector.push(&msb);
         buf_vector.push(&lsb);
         buf_vector.push(topic);
-        buf_vector.push(&msb_packet_identifier);
-        buf_vector.push(&lsb_packet_identifier);
+        if self.qos > 0 {
+            buf_vector.push(&msb_packet_identifier);
+            buf_vector.push(&lsb_packet_identifier);
+        }
         buf_vector.push(&self.payload);
 
         for item in buf_vector {
@@ -40,7 +42,10 @@ impl Publish {
     }
 
     fn write_fixed_header(&self, stream: &mut dyn Write) -> std::io::Result<()> {
-        let remaining_length = self.topic_name.len() + self.payload.len() + 4; // This is the length of variable header plus the length of the payload.
+        let mut remaining_length = self.topic_name.len() + 2 + self.payload.len();
+        if self.qos > 0 {
+            remaining_length += 2;
+        }
 
         let mut flags = 0 as u8;
         if self.dup_flag {
@@ -69,20 +74,19 @@ impl Publish {
         let qos = (byte << 5) >> 6;
         let retain = ((byte << 7) >> 7) != 0;
 
-        let mut buffer = [0u8];
-        stream.read_exact(&mut buffer)?;
-        stream.read_exact(&mut buffer)?;
-        let topic_length = u8::from_be_bytes(buffer);
+        let topic = read_encoded_string(stream);
+        let mut payload_length = fixed_header.remaining_length - topic.as_bytes().len() as u32 - 2;
 
-        // Leo nombre del tópico
-        let topic = read_string_from_stream(stream, topic_length);
-
-        stream.read_exact(&mut buffer)?;
-        let packet_identifier_msb = u8::from_be_bytes(buffer);
-        stream.read_exact(&mut buffer)?;
-        let packet_identifier_lsb = u8::from_be_bytes(buffer);
-
-        let payload_length = fixed_header.remaining_length - topic_length as u32 - 4;
+        let mut packet_identifier_msb = 0;
+        let mut packet_identifier_lsb = 0;
+        if qos > 0 {
+            let mut buffer = [0u8];
+            stream.read_exact(&mut buffer)?;
+            packet_identifier_msb = u8::from_be_bytes(buffer);
+            stream.read_exact(&mut buffer)?;
+            packet_identifier_lsb = u8::from_be_bytes(buffer);
+            payload_length -= 2;
+        }
 
         let mut payload_buf = vec![0; payload_length.try_into().unwrap()];
         stream.read_exact(&mut payload_buf)?;

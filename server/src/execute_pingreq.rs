@@ -6,7 +6,7 @@ use tracing::info;
 
 /// Given a Pingreq and a ClientSession, this will respond with the Pingresp package.
 
-pub fn execute_pingreq(_connect: &Pingreq, client_session: &mut ClientSession) {
+pub fn execute_pingreq(_connect: &Pingreq, client_session: &mut ClientSession) -> std::io::Result<()> {
 
     let byte = (208_u8).to_be_bytes(); // 128
     client_session.tcp_stream.write_all(&byte).expect("Error when tried to send message.");
@@ -14,4 +14,5 @@ pub fn execute_pingreq(_connect: &Pingreq, client_session: &mut ClientSession) {
 
     info!("Sending {:?} to client {}", pingresp, client_session.client_id);
     pingresp.write_to(&mut client_session.tcp_stream).ok();
+    Ok(())
 }

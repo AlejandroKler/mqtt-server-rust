@@ -7,7 +7,7 @@ use crate::client_session::ClientSession;
 /// Given a Subscribe and a ClientSession, this will add to the user topics list the topic
 /// to which they want to subscribe with its QoS and returning Puback for each topic.
 
-pub fn execute_subscribe(subscribe: &Subscribe, client_session: &mut ClientSession) {
+pub fn execute_subscribe(subscribe: &Subscribe, client_session: &mut ClientSession) -> std::io::Result<()> {
     let mut result = Vec::new();
 
     for topic in &subscribe.payload {
@@ -29,7 +29,9 @@ pub fn execute_subscribe(subscribe: &Subscribe, client_session: &mut ClientSessi
     };
 
     info!("Sending {:?} to client {}", suback, client_session.client_id);
-    suback.write_to(&mut client_session.tcp_stream).ok();
+    suback.write_to(&mut client_session.tcp_stream)?;
+
+    Ok(())
 }
 
 fn is_valid_topic(topic: String) -> bool {

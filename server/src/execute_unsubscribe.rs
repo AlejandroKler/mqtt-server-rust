@@ -7,7 +7,7 @@ use crate::client_session::ClientSession;
 /// Given an Unsubscribe and a ClientSession, this will remove the desired topic from
 /// the user's topics list, returning Unsuback.
 
-pub fn execute_unsubscribe(unsubscribe: &Unsubscribe, client_session: &mut ClientSession) {
+pub fn execute_unsubscribe(unsubscribe: &Unsubscribe, client_session: &mut ClientSession) -> std::io::Result<()> {
     for topic in &unsubscribe.payload {
         if let Some(pos) = client_session.subscriptions.iter().position(|subscription| subscription.topic == topic.topic_filter) {
             client_session.subscriptions.remove(pos);
@@ -20,5 +20,7 @@ pub fn execute_unsubscribe(unsubscribe: &Unsubscribe, client_session: &mut Clien
     };
 
     info!("Sending {:?} to client {}", unsuback, client_session.client_id);
-    unsuback.write_to(&mut client_session.tcp_stream).ok();
+    unsuback.write_to(&mut client_session.tcp_stream)?;
+
+    Ok(())
 }

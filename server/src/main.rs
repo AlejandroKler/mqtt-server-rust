@@ -1,27 +1,27 @@
-mod context;
 mod client_session;
-mod read_message;
+mod context;
+mod errors;
+mod execute_connect;
+mod execute_disconnect;
 mod execute_pingreq;
 mod execute_publish;
-mod execute_connect;
 mod execute_subscribe;
-mod wildcard;
-mod execute_disconnect;
 mod execute_unsubscribe;
-mod errors;
+mod read_message;
+mod wildcard;
 
+use crate::context::Context;
+use crate::read_message::{read_connect, read_messages};
 use std::collections::HashMap;
-use std::net::{TcpListener};
+use std::net::TcpListener;
 use std::sync::{Arc, Mutex};
 use std::thread;
 use structs::authenticated_map::get_authenticated_map;
-use tracing::Level;
-use tracing::info;
-use tracing::error;
-use tracing_subscriber::FmtSubscriber;
 use structs::config::Config;
-use crate::context::Context;
-use crate::read_message::{read_connect, read_messages};
+use tracing::error;
+use tracing::info;
+use tracing::Level;
+use tracing_subscriber::FmtSubscriber;
 
 fn main() -> Result<(), ()> {
     let config = Config::get_config().unwrap();
@@ -37,14 +37,13 @@ fn main() -> Result<(), ()> {
     Ok(())
 }
 
-
 fn server_run(address: &str) -> std::io::Result<()> {
     info!("Server running on port {}", address.to_string());
     let listener = TcpListener::bind(address)?;
     let authenticated_map = get_authenticated_map();
     let context = Arc::new(Mutex::new(Context {
         session_map: HashMap::new(),
-        authentication_map: authenticated_map
+        authentication_map: authenticated_map,
     }));
 
     for stream in listener.incoming() {
@@ -56,7 +55,7 @@ fn server_run(address: &str) -> std::io::Result<()> {
                         read_messages(context_clone.clone(), client_session).ok();
                     } else {
                         error!("Connect fail");
-                    }                
+                    }
                 });
             }
             Err(error) => error!("Error when tried to use stream. Error = {:?}", error),

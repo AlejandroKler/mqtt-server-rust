@@ -1,18 +1,18 @@
-mod server_client;
-mod read_message;
 mod menu;
+mod read_message;
+mod server_client;
 
+use crate::menu::menu_start;
+use crate::read_message::read_messages;
+use crate::server_client::ServerSession;
 use std::net::TcpStream;
 use std::sync::Arc;
 use std::sync::Mutex;
 use std::thread;
-use tracing::Level;
-use tracing::info;
-use tracing_subscriber::FmtSubscriber;
 use structs::config::Config;
-use crate::menu::menu_start;
-use crate::read_message::read_messages;
-use crate::server_client::ServerSession;
+use tracing::info;
+use tracing::Level;
+use tracing_subscriber::FmtSubscriber;
 
 fn main() -> Result<(), ()> {
     let config = Config::get_config().unwrap();
@@ -42,14 +42,12 @@ fn client_run(address: &str) -> std::io::Result<()> {
     });
 
     read_messages(arch.clone())?;
-    
+
     Ok(())
 }
 
 fn get_session(tcp_stream: TcpStream) -> ServerSession {
-    ServerSession{
-        tcp_stream,
-    }
+    ServerSession { tcp_stream }
 }
 
 #[cfg(test)]

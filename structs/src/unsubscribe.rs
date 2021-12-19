@@ -1,11 +1,13 @@
-use crate::{fixed_header::FixedHeader, packet_type::UNSUBSCRIBE_PACKET_TYPE, utils::read_string_from_stream};
+use crate::{
+    fixed_header::FixedHeader, packet_type::UNSUBSCRIBE_PACKET_TYPE, utils::read_string_from_stream,
+};
 use std::io::{Read, Write};
 
 #[derive(Debug, PartialEq)]
 pub struct Unsubscribe {
     pub payload: Vec<UnsubscribeTopic>,
-    pub packet_identifier_msb : u8,
-    pub packet_identifier_lsb : u8
+    pub packet_identifier_msb: u8,
+    pub packet_identifier_lsb: u8,
 }
 
 #[derive(Debug, PartialEq)]
@@ -36,7 +38,7 @@ impl Unsubscribe {
             remaining_length += 3 + unsubscribe_topic.topic_filter.len();
         }
 
-        let fixed_header= FixedHeader{
+        let fixed_header = FixedHeader {
             packet_type: UNSUBSCRIBE_PACKET_TYPE,
             flags: 0,
             remaining_length: remaining_length as u32,
@@ -45,7 +47,10 @@ impl Unsubscribe {
         Ok(())
     }
 
-    pub fn read_from(stream: &mut dyn Read, fixed_header: &FixedHeader) -> std::io::Result<Unsubscribe> {
+    pub fn read_from(
+        stream: &mut dyn Read,
+        fixed_header: &FixedHeader,
+    ) -> std::io::Result<Unsubscribe> {
         let mut buffer = [0u8];
         stream.read_exact(&mut buffer)?;
         let packet_identifier_msb = u8::from_be_bytes(buffer);
@@ -65,7 +70,7 @@ impl Unsubscribe {
         Ok(Unsubscribe {
             payload,
             packet_identifier_msb,
-            packet_identifier_lsb
+            packet_identifier_lsb,
         })
     }
 }
@@ -104,9 +109,9 @@ impl UnsubscribeTopic {
 #[cfg(test)]
 mod tests {
 
-    use std::io::Cursor;
     use crate::fixed_header::FixedHeader;
     use crate::unsubscribe::{Unsubscribe, UnsubscribeTopic};
+    use std::io::Cursor;
 
     #[test]
     fn parse() {
@@ -116,15 +121,15 @@ mod tests {
         let fixed_header = FixedHeader {
             packet_type: 10,
             flags: 0,
-            remaining_length: (2 + 9 + 9)
+            remaining_length: (2 + 9 + 9),
         };
 
         let unsubscribe_topic_1 = UnsubscribeTopic {
-            topic_filter: "topic/1".to_string()
+            topic_filter: "topic/1".to_string(),
         };
 
         let unsubscribe_topic_2 = UnsubscribeTopic {
-            topic_filter: "topic/2".to_string()
+            topic_filter: "topic/2".to_string(),
         };
 
         let mut payload = Vec::new();
@@ -134,7 +139,7 @@ mod tests {
         let packet = Unsubscribe {
             payload: payload,
             packet_identifier_msb: 0,
-            packet_identifier_lsb: 10
+            packet_identifier_lsb: 10,
         };
 
         // When

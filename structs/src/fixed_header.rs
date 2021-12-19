@@ -1,6 +1,6 @@
-use std::io::{Read, Write};
-use crate::remaining_length::write_size_in_stream;
 use crate::remaining_length::from_bytes_to_size;
+use crate::remaining_length::write_size_in_stream;
+use std::io::{Read, Write};
 
 #[derive(Debug)]
 pub struct FixedHeader {
@@ -29,10 +29,10 @@ impl FixedHeader {
 
         let remaining_length = from_bytes_to_size(stream).expect("Invalid remaining length");
 
-        Ok(FixedHeader{
+        Ok(FixedHeader {
             packet_type,
             flags,
-            remaining_length
+            remaining_length,
         })
     }
 }
@@ -40,8 +40,8 @@ impl FixedHeader {
 #[cfg(test)]
 mod tests {
 
-    use std::io::Cursor;
     use crate::fixed_header::FixedHeader;
+    use std::io::Cursor;
 
     #[test]
     fn parse() {

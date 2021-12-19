@@ -1,12 +1,12 @@
-use std::io::{Read, Write};
 use crate::fixed_header::FixedHeader;
 use crate::packet_type::SUBACK_PACKET_TYPE;
+use std::io::{Read, Write};
 
 #[derive(Debug, PartialEq)]
 pub struct Suback {
     pub code: Vec<u8>,
-    pub packet_identifier_msb : u8,
-    pub packet_identifier_lsb : u8,
+    pub packet_identifier_msb: u8,
+    pub packet_identifier_lsb: u8,
 }
 
 impl Suback {
@@ -35,7 +35,7 @@ impl Suback {
             remaining_length += 1;
         }
 
-        let fixed_header= FixedHeader{
+        let fixed_header = FixedHeader {
             packet_type: SUBACK_PACKET_TYPE,
             flags: 0,
             remaining_length: remaining_length as u32,
@@ -77,9 +77,9 @@ impl Suback {
 #[cfg(test)]
 mod tests {
 
-    use std::io::Cursor;
     use crate::fixed_header::FixedHeader;
     use crate::suback::Suback;
+    use std::io::Cursor;
 
     #[test]
     fn parse() {
@@ -89,7 +89,7 @@ mod tests {
         let fixed_header = FixedHeader {
             packet_type: 0,
             flags: 0,
-            remaining_length: 4
+            remaining_length: 4,
         };
 
         let packet = Suback {

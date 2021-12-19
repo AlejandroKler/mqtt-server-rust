@@ -1,4 +1,3 @@
-
 pub const CONNECT_PACKET_TYPE: u8 = 1;
 pub const CONNACK_PACKET_TYPE: u8 = 2;
 pub const PUBLISH_PACKET_TYPE: u8 = 3;

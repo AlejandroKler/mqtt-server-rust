@@ -1,4 +1,4 @@
-use std::io::{Read,Write};
+use std::io::{Read, Write};
 
 use crate::{fixed_header::FixedHeader, packet_type::PINGRESP_PACKET_TYPE};
 
@@ -13,7 +13,7 @@ impl Pingresp {
 
     fn write_fixed_header(&self, stream: &mut dyn Write) -> std::io::Result<()> {
         let remaining_length = 2; // Variable header
-        let fixed_header= FixedHeader{
+        let fixed_header = FixedHeader {
             packet_type: PINGRESP_PACKET_TYPE,
             flags: 0,
             remaining_length: remaining_length as u32,

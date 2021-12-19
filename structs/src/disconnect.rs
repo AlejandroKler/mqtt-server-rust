@@ -1,4 +1,4 @@
-use std::io::{Read,Write};
+use std::io::{Read, Write};
 
 use crate::{fixed_header::FixedHeader, packet_type::DISCONNECT_PACKET_TYPE};
 
@@ -13,7 +13,7 @@ impl Disconnect {
 
     fn write_fixed_header(&self, stream: &mut dyn Write) -> std::io::Result<()> {
         let remaining_length = 0; // Disconnect remaining length
-        let fixed_header= FixedHeader {
+        let fixed_header = FixedHeader {
             packet_type: DISCONNECT_PACKET_TYPE,
             flags: 0,
             remaining_length: remaining_length as u32,

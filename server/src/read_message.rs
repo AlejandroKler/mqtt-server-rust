@@ -37,13 +37,11 @@ pub fn read_messages(
 ) -> std::io::Result<()> {
     loop {
         match there_are_messages(client_session.clone()) {
-            Ok(_) => {
-                match read_one_message(context.clone(), client_session.clone()) {
-                    Ok(_) => continue,
-                    Err(_) => {
-                        error_reading_messages(client_session);
-                        break;
-                    }
+            Ok(_) => match read_one_message(context.clone(), client_session.clone()) {
+                Ok(_) => continue,
+                Err(_) => {
+                    error_reading_messages(client_session);
+                    break;
                 }
             },
             Err(_) => {
@@ -119,7 +117,7 @@ fn there_are_messages_stream(tcp_stream: &TcpStream) -> std::io::Result<bool> {
         Ok(result) => {
             tcp_stream.set_read_timeout(None).ok();
             Ok(result != 0)
-        },
+        }
         Err(e) => {
             if e.kind() == ErrorKind::WouldBlock {
                 tcp_stream.set_read_timeout(None).ok();

@@ -1,3 +1,4 @@
+use std::io::ErrorKind;
 use std::net::Shutdown;
 use std::{
     error,
@@ -35,22 +36,32 @@ pub fn read_messages(
     client_session: Arc<Mutex<ClientSession>>,
 ) -> std::io::Result<()> {
     loop {
-        if there_are_messages(client_session.clone()) {
-            match read_one_message(context.clone(), client_session.clone()) {
-                Ok(_) => continue,
-                Err(_) => {
-                    // TODO chequear si el error es de ShouldDisconnect
-                    let mut lock = client_session.lock();
-                    let session = lock.as_deref_mut().ok().unwrap();
-                    session.connected = false;
-                    session.tcp_stream.shutdown(Shutdown::Both).unwrap();
-                    info!("Disconnected client {}", session.client_id);
-                    break;
+        match there_are_messages(client_session.clone()) {
+            Ok(_) => {
+                match read_one_message(context.clone(), client_session.clone()) {
+                    Ok(_) => continue,
+                    Err(_) => {
+                        error_reading_messages(client_session);
+                        break;
+                    }
                 }
+            },
+            Err(_) => {
+                error_reading_messages(client_session);
+                break;
             }
         }
     }
     Ok(())
+}
+
+fn error_reading_messages(client_session: Arc<Mutex<ClientSession>>) {
+    // TODO chequear si el error es de ShouldDisconnect
+    let mut lock = client_session.lock();
+    let session = lock.as_deref_mut().ok().unwrap();
+    session.connected = false;
+    session.tcp_stream.shutdown(Shutdown::Both).unwrap();
+    info!("Disconnected client {}", session.client_id);
 }
 
 /// Read, if it exists, a Connect message.
@@ -60,7 +71,7 @@ pub fn read_connect(
     mut tcp_stream: TcpStream,
 ) -> std::io::Result<Arc<Mutex<ClientSession>>> {
     loop {
-        if there_are_messages_stream(&tcp_stream) {
+        if there_are_messages_stream(&tcp_stream)? {
             break;
         }
     }
@@ -93,22 +104,29 @@ fn read_one_message(
     Ok(())
 }
 
-fn there_are_messages(arc_client_session: Arc<Mutex<ClientSession>>) -> bool {
+fn there_are_messages(arc_client_session: Arc<Mutex<ClientSession>>) -> std::io::Result<bool> {
     let client_session = arc_client_session.as_ref().lock().ok().unwrap();
     there_are_messages_stream(&client_session.tcp_stream)
 }
 
-fn there_are_messages_stream(tcp_stream: &TcpStream) -> bool {
+fn there_are_messages_stream(tcp_stream: &TcpStream) -> std::io::Result<bool> {
     tcp_stream
         .set_read_timeout(Some(Duration::new(0, 300)))
         .ok();
     let mut buf = [0u8; 1];
     let peek = tcp_stream.peek(&mut buf);
-    if peek.is_err() {
-        return false;
+    match peek {
+        Ok(result) => {
+            tcp_stream.set_read_timeout(None).ok();
+            Ok(result != 0)
+        },
+        Err(e) => {
+            if e.kind() == ErrorKind::WouldBlock {
+                return Ok(false);
+            }
+            Err(e)
+        }
     }
-    tcp_stream.set_read_timeout(None).ok();
-    peek.unwrap() != 0
 }
 
 fn handle_connect(

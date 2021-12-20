@@ -63,7 +63,7 @@ fn iterate_subscriptions_and_send(
         return;
     }
     for s in &client_session.subscriptions {
-        if topic_match(&topic, &s.topic) {
+        if topic_match(&s.topic, &topic) {
             message.write_to(&mut client_session.tcp_stream).ok();
             break; // Only dispatch one message per client.
         }

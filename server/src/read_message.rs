@@ -122,6 +122,7 @@ fn there_are_messages_stream(tcp_stream: &TcpStream) -> std::io::Result<bool> {
         },
         Err(e) => {
             if e.kind() == ErrorKind::WouldBlock {
+                tcp_stream.set_read_timeout(None).ok();
                 return Ok(false);
             }
             Err(e)

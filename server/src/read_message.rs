@@ -1,4 +1,3 @@
-use std::net::Shutdown;
 use std::{
     error,
     net::TcpStream,

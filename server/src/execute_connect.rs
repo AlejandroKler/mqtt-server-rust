@@ -45,13 +45,19 @@ pub fn execute_connect(
 
     // Validations
     if !login(&mutex.authentication_map, connect) {
-        info!("The user {} is not authenticated", connect.username.as_ref().unwrap());
+        info!(
+            "The user {} is not authenticated",
+            connect.username.as_ref().unwrap()
+        );
         connack = Connack {
             session_present: false,
             return_code: 4, // bad username or password
         };
     }
-    info!("The user {} is authenticated", connect.username.as_ref().unwrap());
+    info!(
+        "The user {} is authenticated",
+        connect.username.as_ref().unwrap()
+    );
 
     if connect.protocol_level != 4 {
         connack = Connack {
@@ -66,7 +72,10 @@ pub fn execute_connect(
         };
     }
 
-    info!("Sending {:?} to client {}", connack, client_session.client_id);
+    info!(
+        "Sending {:?} to client {}",
+        connack, client_session.client_id
+    );
     connack.write_to(&mut client_session.tcp_stream).ok();
 
     if connack.return_code != 0 {

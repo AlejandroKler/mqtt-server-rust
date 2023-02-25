@@ -23,7 +23,7 @@ use tracing::info;
 use crate::execute_disconnect::execute_disconnect;
 use crate::execute_unsubscribe::execute_unsubscribe;
 use crate::{
-    client_session::ClientSession, context::Context, execute_connect::execute_connect,
+    client_session::ClientSession, context::Context, disconnect, execute_connect::execute_connect,
     execute_pingreq::execute_pingreq, execute_publish::execute_publish,
     execute_subscribe::execute_subscribe,
 };
@@ -40,11 +40,7 @@ pub fn read_messages(
                 Ok(_) => continue,
                 Err(_) => {
                     // TODO chequear si el error es de ShouldDisconnect
-                    let mut lock = client_session.lock();
-                    let session = lock.as_deref_mut().ok().unwrap();
-                    session.connected = false;
-                    session.tcp_stream.shutdown(Shutdown::Both).unwrap();
-                    info!("Disconnected client {}", session.client_id);
+                    disconnect(client_session);
                     break;
                 }
             }

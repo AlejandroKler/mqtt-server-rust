@@ -1,8 +1,11 @@
+use std::collections::HashMap;
+use std::io::{Error, ErrorKind};
 use std::net::TcpStream;
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use crate::client_session::ClientSession;
 use crate::context::Context;
+use crate::disconnect;
 use rand::{thread_rng, Rng};
 use structs::connack::Connack;
 use structs::connect::Connect;
@@ -17,22 +20,12 @@ pub fn execute_connect(
     tcp_stream: TcpStream,
 ) -> std::io::Result<Arc<Mutex<ClientSession>>> {
     let mut mutex = context.as_ref().lock().ok().unwrap();
-    if mutex
-        .authentication_map
-        .contains_key(connect.username.as_ref().unwrap())
-    {
-        info!("The user is authenticated.");
-        //TODO verificar contraseña (por qué es un vector de bytes?)
-    } else {
-        info!("The user is not authenticated.");
-    }
-
     let mut client_id = connect.client_id.clone();
     let mut clean_session = connect.clean_session;
     if client_id.is_empty() {
         clean_session = true;
         client_id = get_random_client_id(&mut mutex);
-        println!("cliente {}", client_id);
+        info!("Generating client id {}", client_id);
     }
 
     let (new_client_session, session_present) =
@@ -43,26 +36,40 @@ pub fn execute_connect(
     mutex.add_to_session_map(client_id.to_string(), arc.clone());
     let arc_client_session = arc.clone();
     let mut client_session = arc_client_session.as_ref().lock().ok().unwrap();
+    update_client_session(&mut client_session, connect);
 
     let mut connack = Connack {
         session_present,
         return_code: 0,
     };
 
-    client_session.keep_alive = connect.keep_alive;
-    client_session.will_retain = connect.will_retain;
-    client_session.will_topic = connect.will_topic.clone();
-    client_session.will_message = connect.will_message.clone();
-    client_session.will_qos = connect.qos;
-
     // Validations
+    if !login(&mutex.authentication_map, connect) {
+        info!(
+            "The user {} is not authenticated",
+            connect.username.as_ref().unwrap()
+        );
+        connack = Connack {
+            session_present: false,
+            return_code: 4, // bad username or password
+        };
+    }
+    info!(
+        "The user {} is authenticated",
+        connect.username.as_ref().unwrap()
+    );
+
     if connect.protocol_level != 4 {
-        connack.session_present = false;
-        connack.return_code = 1; // unacceptable protocol level
+        connack = Connack {
+            session_present: false,
+            return_code: 1, // unacceptable protocol level
+        };
     }
     if connect.client_id.is_empty() && !connect.clean_session {
-        connack.session_present = false;
-        connack.return_code = 2; // identifier rejected
+        connack = Connack {
+            session_present: false,
+            return_code: 2, // identifier rejected
+        };
     }
 
     info!(
@@ -71,7 +78,28 @@ pub fn execute_connect(
     );
     connack.write_to(&mut client_session.tcp_stream).ok();
 
+    if connack.return_code != 0 {
+        disconnect(arc);
+        return Err(Error::new(ErrorKind::Other, "Error connecting"));
+    }
     Ok(arc)
+}
+
+fn update_client_session(client_session: &mut MutexGuard<ClientSession>, connect: &Connect) {
+    client_session.keep_alive = connect.keep_alive;
+    client_session.will_retain = connect.will_retain;
+    client_session.will_topic = connect.will_topic.clone();
+    client_session.will_message = connect.will_message.clone();
+    client_session.will_qos = connect.qos;
+}
+
+fn login(authentication_map: &HashMap<String, String>, connect: &Connect) -> bool {
+    if connect.username.is_none() || connect.password.is_none() {
+        return false;
+    }
+    let password = authentication_map.get(connect.username.as_ref().unwrap());
+    return password.is_some()
+        && password.unwrap().as_bytes() == connect.password.as_ref().unwrap().as_slice();
 }
 
 fn manage_session(
@@ -114,5 +142,108 @@ fn get_random_client_id(mutex: &mut MutexGuard<Context>) -> String {
         if mutex.get_from_session_map(&client_id).is_none() {
             return client_id;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests_authentication {
+    use crate::execute_connect::login;
+    use std::collections::HashMap;
+    use structs::connect::Connect;
+
+    #[test]
+    fn should_succeed_if_user_and_pass_is_ok() {
+        // Given
+        let username = "user1".to_string();
+        let password = "password1".to_string();
+
+        let mut authentication_map: HashMap<String, String> = HashMap::new();
+        authentication_map.insert("user1".to_string(), "password1".to_string());
+        authentication_map.insert("user2".to_string(), "password2".to_string());
+
+        // When
+        let result = login(
+            &authentication_map,
+            &Connect {
+                protocol: "MQTT".to_string(),
+                protocol_level: 4,
+                username: Some(username),
+                password: Some(password.as_bytes().to_vec()),
+                clean_session: false,
+                keep_alive: 0,
+                client_id: "".to_string(),
+                will_retain: false,
+                will_topic: None,
+                will_message: None,
+                qos: 0,
+            },
+        );
+
+        // Then
+        assert_eq!(true, result);
+    }
+
+    #[test]
+    fn should_not_succeed_if_user_dont_exist() {
+        // Given
+        let username = "user3".to_string();
+        let password = "password3".to_string();
+
+        let mut authentication_map: HashMap<String, String> = HashMap::new();
+        authentication_map.insert("user1".to_string(), "password1".to_string());
+        authentication_map.insert("user2".to_string(), "password2".to_string());
+
+        // When
+        let result = login(
+            &authentication_map,
+            &Connect {
+                protocol: "MQTT".to_string(),
+                protocol_level: 4,
+                username: Some(username),
+                password: Some(password.as_bytes().to_vec()),
+                clean_session: false,
+                keep_alive: 0,
+                client_id: "".to_string(),
+                will_retain: false,
+                will_topic: None,
+                will_message: None,
+                qos: 0,
+            },
+        );
+
+        // Then
+        assert_eq!(false, result);
+    }
+
+    #[test]
+    fn should_not_succeed_if_pass_is_incorrect() {
+        // Given
+        let username = "user1".to_string();
+        let password = "password2".to_string();
+
+        let mut authentication_map: HashMap<String, String> = HashMap::new();
+        authentication_map.insert("user1".to_string(), "password1".to_string());
+        authentication_map.insert("user2".to_string(), "password2".to_string());
+
+        // When
+        let result = login(
+            &authentication_map,
+            &Connect {
+                protocol: "MQTT".to_string(),
+                protocol_level: 4,
+                username: Some(username),
+                password: Some(password.as_bytes().to_vec()),
+                clean_session: false,
+                keep_alive: 0,
+                client_id: "".to_string(),
+                will_retain: false,
+                will_topic: None,
+                will_message: None,
+                qos: 0,
+            },
+        );
+
+        // Then
+        assert_eq!(false, result);
     }
 }

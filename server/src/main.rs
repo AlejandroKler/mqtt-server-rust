@@ -26,7 +26,7 @@ use tracing_subscriber::FmtSubscriber;
 
 fn main() -> Result<(), ()> {
     let config = Config::get_config().unwrap();
-    let file_appender = tracing_appender::rolling::never("logs", config.logging_file.to_string());
+    let file_appender = tracing_appender::rolling::never("logs", &config.logging_file);
     let (non_blocking, _guard) = tracing_appender::non_blocking(file_appender);
     let subscriber = FmtSubscriber::builder()
         .with_max_level(Level::TRACE)

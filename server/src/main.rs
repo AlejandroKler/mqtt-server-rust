@@ -10,10 +10,11 @@ mod execute_unsubscribe;
 mod read_message;
 mod wildcard;
 
+use crate::client_session::ClientSession;
 use crate::context::Context;
 use crate::read_message::{read_connect, read_messages};
 use std::collections::HashMap;
-use std::net::TcpListener;
+use std::net::{Shutdown, TcpListener};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use structs::authenticated_map::get_authenticated_map;
@@ -25,7 +26,7 @@ use tracing_subscriber::FmtSubscriber;
 
 fn main() -> Result<(), ()> {
     let config = Config::get_config().unwrap();
-    let file_appender = tracing_appender::rolling::never("logs", config.logging_file.to_string());
+    let file_appender = tracing_appender::rolling::never("logs", &config.logging_file);
     let (non_blocking, _guard) = tracing_appender::non_blocking(file_appender);
     let subscriber = FmtSubscriber::builder()
         .with_max_level(Level::TRACE)
@@ -54,7 +55,7 @@ fn server_run(address: &str) -> std::io::Result<()> {
                     if let Ok(client_session) = read_connect(context_clone.clone(), tcp_stream) {
                         read_messages(context_clone, client_session).ok();
                     } else {
-                        error!("Connect fail");
+                        error!("Connect failed");
                     }
                 });
             }
@@ -62,6 +63,14 @@ fn server_run(address: &str) -> std::io::Result<()> {
         }
     }
     Ok(())
+}
+
+pub fn disconnect(client_session: Arc<Mutex<ClientSession>>) {
+    let mut lock = client_session.lock();
+    let session = lock.as_deref_mut().ok().unwrap();
+    session.connected = false;
+    session.tcp_stream.shutdown(Shutdown::Both).unwrap();
+    info!("Disconnected client {}", session.client_id);
 }
 
 #[cfg(test)]

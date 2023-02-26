@@ -71,7 +71,7 @@ fn send_connect(server_session: Arc<Mutex<ServerSession>>) -> std::io::Result<()
         username: Some(username),
         password: Some(password.into_bytes()),
         clean_session,
-        keep_alive: keep_alive as u16,
+        keep_alive,
         client_id,
         will_retain,
         will_topic: Some(will_topic),

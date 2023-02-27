@@ -113,18 +113,20 @@ mod tests {
     use crate::fixed_header::FixedHeader;
     use crate::publish::Publish;
     use std::io::Cursor;
+    use crate::utils::create_packet_identifier;
 
     #[test]
     fn parse() {
         let mut stream = &mut Cursor::new(Vec::new()); // Create fake stream
 
+        let (msb, lsb) = create_packet_identifier();
         let packet = Publish {
             dup_flag: true,
             qos: 1,
             retain_flag: false,
             topic_name: "test/topic".to_string(),
-            packet_identifier_msb: 0,
-            packet_identifier_lsb: 10,
+            packet_identifier_msb: msb,
+            packet_identifier_lsb: lsb,
             payload: vec![1, 2, 3, 4],
         };
 
@@ -147,5 +149,7 @@ mod tests {
         assert_eq!(packet.retain_flag, result.retain_flag);
         assert_eq!(packet.topic_name, result.topic_name);
         assert_eq!(packet.payload, result.payload);
+        assert_eq!(packet.packet_identifier_msb, result.packet_identifier_msb);
+        assert_eq!(packet.packet_identifier_lsb, result.packet_identifier_lsb);
     }
 }

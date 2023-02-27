@@ -1,4 +1,5 @@
 use std::io::{Read, Write};
+use rand::{thread_rng, Rng};
 
 /// Read from stream size bytes and return the content string
 
@@ -45,6 +46,10 @@ pub fn read_encoded_bytes(stream: &mut dyn Read) -> Vec<u8> {
     vec
 }
 
-/*pub fn get_remaining_length(buf_vector: &Vec<&[u8]>) -> u8 {
-    return buf_vector.iter().map(|&v| v.len() as u8).sum()
-}*/
+pub fn create_packet_identifier() -> (u8, u8) {
+    let mut rng = thread_rng();
+    let packet_identifier_msb = rng.gen_range(0..255);
+    let packet_identifier_lsb = rng.gen_range(0..255);
+    (packet_identifier_msb, packet_identifier_lsb)
+}
+

@@ -15,7 +15,7 @@ pub mod unsuback;
 pub mod unsubscribe;
 
 pub mod packet_type;
-mod utils;
+pub mod utils;
 
 #[cfg(test)]
 mod tests {

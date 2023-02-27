@@ -16,16 +16,16 @@ pub struct Context {
 impl Context {
     pub fn add_to_session_map(
         &mut self,
-        session_id: String,
+        client_id: String,
         client_session: Arc<Mutex<ClientSession>>,
     ) {
-        self.session_map.insert(session_id, client_session);
+        self.session_map.insert(client_id, client_session);
     }
 
     pub fn get_from_session_map(
         &mut self,
-        session_id: &str,
+        client_id: &str,
     ) -> Option<&mut Arc<Mutex<ClientSession>>> {
-        self.session_map.get_mut(session_id)
+        self.session_map.get_mut(client_id)
     }
 }

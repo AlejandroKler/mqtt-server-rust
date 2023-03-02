@@ -11,10 +11,11 @@ use structs::{
     connack::Connack,
     fixed_header::FixedHeader,
     packet_type::{
-        CONNACK_PACKET_TYPE, PUBACK_PACKET_TYPE, PUBLISH_PACKET_TYPE, SUBACK_PACKET_TYPE,
+        CONNACK_PACKET_TYPE, PUBACK_PACKET_TYPE, PUBLISH_PACKET_TYPE, SUBACK_PACKET_TYPE, UNSUBACK_PACKET_TYPE
     },
     publish::Publish,
 };
+use structs::unsuback::Unsuback;
 
 use tracing::info;
 use tracing::Level;
@@ -43,6 +44,7 @@ pub fn read_one_message(arc_server_session: Arc<Mutex<ServerSession>>) -> std::i
         PUBACK_PACKET_TYPE => handle_puback(&mut server_session),
         PUBLISH_PACKET_TYPE => handle_publish(&mut server_session, &fixed_header),
         SUBACK_PACKET_TYPE => handle_suback(&mut server_session, &fixed_header),
+        UNSUBACK_PACKET_TYPE => handle_unsuback(&mut server_session),
         _ => {
             println!("No encontre el mensaje");
             info!("No encontre el mensaje");
@@ -87,5 +89,10 @@ fn handle_puback(server_session: &mut ServerSession) {
 
 fn handle_suback(server_session: &mut ServerSession, fixed_header: &FixedHeader) {
     let packet = Suback::read_from(&mut server_session.tcp_stream, fixed_header).unwrap();
+    println!("Recibió {:?}", packet);
+}
+
+fn handle_unsuback(server_session: &mut ServerSession) {
+    let packet = Unsuback::read_from(&mut server_session.tcp_stream).unwrap();
     println!("Recibió {:?}", packet);
 }

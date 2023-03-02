@@ -13,6 +13,7 @@ use std::{
     net::TcpStream,
     sync::{Arc, Mutex},
 };
+use gtk::xlib::Window;
 use structs::publish::Publish;
 use structs::subscribe::{Subscribe, SubscribeTopic};
 use structs::unsubscribe::{Unsubscribe, UnsubscribeTopic};
@@ -29,6 +30,19 @@ pub(crate) fn make_front(server_session: Arc<Mutex<ServerSession>>) {
     let notebook = Notebook::new();
     window.set_child(Some(&notebook));
 
+    connect_page(server_session.clone(), notebook.clone());
+
+    publish_page(server_session.clone(), notebook.clone());
+
+    subscription_page(server_session.clone(), notebook.clone());
+
+    window.add(&notebook);
+    window.show_all();
+
+    //app.run();
+}
+
+fn connect_page(server_session: Arc<Mutex<ServerSession>>, notebook: Notebook) {
     // Pestaña de conexión
     let connect_page = Box::new(Orientation::Vertical, 0);
     connect_page.set_margin_top(10);
@@ -102,22 +116,77 @@ pub(crate) fn make_front(server_session: Arc<Mutex<ServerSession>>) {
     connect_page.pack_start(&connect_button, false, false, 0);
 
     notebook.append_page(&connect_page, Some(&Label::new(Some("Conexión"))));
+}
 
+fn publish_page(server_session: Arc<Mutex<ServerSession>>, notebook: Notebook) {
+    // Pestaña de publicación
+    let publish_page = Box::new(Orientation::Vertical, 0);
+    publish_page.set_margin_top(10);
+    publish_page.set_margin_bottom(10);
+    publish_page.set_margin_start(10);
+    publish_page.set_margin_end(10);
+    publish_page.set_spacing(10);
+
+    let message_label = Label::new(Some("Mensaje:"));
+    let message_entry = Entry::new();
+    let topic_label = Label::new(Some("Tópico:"));
+    let topic_entry = Entry::new();
+
+    let clone = server_session.clone();
+
+    let publish_button = Button::with_label("Publicar");
+    publish_button.connect_clicked({
+        let topic_entry = topic_entry.clone();
+        let message_entry = message_entry.clone();
+        move |_| {
+            // Lógica de publicación
+            let publish = Publish{
+                dup_flag: false,
+                qos: 0,
+                retain_flag: false,
+                topic_name: topic_entry.text().to_string(),
+                packet_identifier_msb: 0,
+                packet_identifier_lsb: 10,
+                payload: message_entry.text().into_bytes()
+            };
+
+            let clone_ref = &clone;
+            let publish_ref = &publish;
+
+            send_publish(clone_ref.clone(), publish_ref).ok();
+        }
+    });
+
+    let publish_result_label = Label::new(Some(""));
+    publish_result_label.set_halign(gtk::Align::End);
+
+    publish_page.pack_start(&message_label, false, false, 0);
+    publish_page.pack_start(&message_entry, false, false, 0);
+    publish_page.pack_start(&topic_label, false, false, 0);
+    publish_page.pack_start(&topic_entry, false, false, 0);
+    publish_page.pack_start(&publish_button, false, false, 0);
+    publish_page.pack_start(&publish_result_label, false, false, 0);
+
+    notebook.append_page(&publish_page, Some(&Label::new(Some("Publicación"))));
+}
+
+fn subscription_page(server_session: Arc<Mutex<ServerSession>>, notebook: Notebook) {
     // SUBSCRIPCION 2
 
-    let subscription_label = Label::new(Some("Subscription 2"));
+    let subscription_label = Label::new(Some("Subscription"));
     // notebook.append_page(&subscription_label, None::<&gtk::Widget>);
 
     let subscription_box = Box::new(Orientation::Vertical, 10);
     subscription_box.set_border_width(10);
 
+    // let add_topic_label = Label::new(Some("Tópico:"));
+    // let add_topic_entry = Entry::new();
     let add_topic_entry = TextView::new();
     let add_topic_entry_buffer = add_topic_entry.buffer().unwrap();
-    add_topic_entry_buffer.set_text("Add a topic to subscribe to");
 
     let add_topic_button = Button::with_label("Add Topic");
 
-    let topic_list_store = ListStore::new(&[String::static_type(), bool::static_type()]);
+    let topic_list_store = ListStore::new(&[String::static_type()]);
     let topic_list = TreeView::with_model(&topic_list_store);
 
     let topic_column = TreeViewColumn::new();
@@ -126,45 +195,6 @@ pub(crate) fn make_front(server_session: Arc<Mutex<ServerSession>>) {
     CellLayoutExt::add_attribute(&topic_column, &renderer_topic, "text", 0);
     topic_list.append_column(&topic_column);
 
-    let active_column = TreeViewColumn::new();
-    let renderer_active = CellRendererText::new();
-    TreeViewColumnExt::pack_start(&active_column, &renderer_active, true);
-    CellLayoutExt::add_attribute(&active_column, &renderer_active, "text", 0);
-    topic_list.append_column(&active_column);
-
-    let scrolled_window = ScrolledWindow::new(None::<&Adjustment>, None::<&Adjustment>);
-    scrolled_window.add(&topic_list);
-    scrolled_window.set_policy(gtk::PolicyType::Automatic, gtk::PolicyType::Automatic);
-
-    subscription_box.add(&add_topic_entry);
-    subscription_box.add(&add_topic_button);
-    subscription_box.add(&scrolled_window);
-
-    let remove_topic_button = Button::with_label("Remove Topic");
-
-    subscription_box.add(&remove_topic_button);
-
-    let message_list_store = ListStore::new(&[String::static_type(), String::static_type()]);
-    let message_list = TreeView::with_model(&message_list_store);
-
-    let message_column = TreeViewColumn::new();
-    let renderer_message = CellRendererText::new();
-    TreeViewColumnExt::pack_start(&message_column, &renderer_message, true);
-    CellLayoutExt::add_attribute(&message_column, &renderer_message, "text", 0);
-    message_list.append_column(&message_column);
-
-    let topic_message_column = TreeViewColumn::new();
-    let renderer_topic_message = CellRendererText::new();
-    TreeViewColumnExt::pack_start(&topic_message_column, &renderer_topic_message, true);
-    CellLayoutExt::add_attribute(&topic_message_column, &renderer_topic_message, "text", 0);
-    message_list.append_column(&topic_message_column);
-
-    let message_scrolled_window = ScrolledWindow::new(None::<&Adjustment>, None::<&Adjustment>);
-    message_scrolled_window.add(&message_list);
-    message_scrolled_window.set_policy(gtk::PolicyType::Automatic, gtk::PolicyType::Automatic);
-
-    subscription_box.add(&message_scrolled_window);
-
     let clone = server_session.clone();
 
     add_topic_button.connect_clicked({
@@ -172,8 +202,8 @@ pub(crate) fn make_front(server_session: Arc<Mutex<ServerSession>>) {
         let add_topic_entry_buffer = add_topic_entry_buffer.clone();
         move |_| {
             let topic = add_topic_entry_buffer.text(&add_topic_entry_buffer.start_iter(), &add_topic_entry_buffer.end_iter(), true).unwrap().to_string();
-            let values = &[&topic.to_value(), &true.to_value()];
-            let values_with_indices: &[(u32, &dyn ToValue)] = &[(0, values[0]), (1, values[1])];
+            let values = &[&topic.to_value()];
+            let values_with_indices: &[(u32, &dyn ToValue)] = &[(0, values[0])];
             topic_list_store.set(&topic_list_store.append(), values_with_indices);
 
             let mut subscribe_topics = Vec::new();
@@ -198,6 +228,33 @@ pub(crate) fn make_front(server_session: Arc<Mutex<ServerSession>>) {
             send_subscribe(clone_ref.clone(), subscribe_ref).expect("TODO: panic message");
         }
     });
+
+    let scrolled_window = ScrolledWindow::new(None::<&Adjustment>, None::<&Adjustment>);
+    scrolled_window.add(&topic_list);
+    scrolled_window.set_policy(gtk::PolicyType::Automatic, gtk::PolicyType::Automatic);
+
+    subscription_box.add(&add_topic_entry);
+    subscription_box.add(&add_topic_button);
+    subscription_box.add(&scrolled_window);
+
+    let remove_topic_button = Button::with_label("Remove Topic");
+
+    subscription_box.add(&remove_topic_button);
+
+    let message_list_store = ListStore::new(&[String::static_type(), String::static_type()]);
+    let message_list = TreeView::with_model(&message_list_store);
+
+    let message_column = TreeViewColumn::new();
+    let renderer_message = CellRendererText::new();
+    TreeViewColumnExt::pack_start(&message_column, &renderer_message, true);
+    CellLayoutExt::add_attribute(&message_column, &renderer_message, "text", 0);
+    message_list.append_column(&message_column);
+
+    let message_scrolled_window = ScrolledWindow::new(None::<&Adjustment>, None::<&Adjustment>);
+    message_scrolled_window.add(&message_list);
+    message_scrolled_window.set_policy(gtk::PolicyType::Automatic, gtk::PolicyType::Automatic);
+
+    subscription_box.add(&message_scrolled_window);
 
     let clone = server_session.clone();
 
@@ -255,10 +312,5 @@ pub(crate) fn make_front(server_session: Arc<Mutex<ServerSession>>) {
     });
 
     notebook.append_page(&subscription_box, Some(&subscription_label));
-
-    window.add(&notebook);
-    window.show_all();
-
-    //app.run();
 }
 

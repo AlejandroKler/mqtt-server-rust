@@ -1,4 +1,7 @@
-use std::io::{Read, Write};
+use std::fs::File;
+use std::io;
+use std::io::{BufRead, Read, Write};
+use std::path::Path;
 use rand::{thread_rng, Rng};
 
 /// Read from stream size bytes and return the content string
@@ -51,5 +54,10 @@ pub fn create_packet_identifier() -> (u8, u8) {
     let packet_identifier_msb = rng.gen_range(0..255);
     let packet_identifier_lsb = rng.gen_range(0..255);
     (packet_identifier_msb, packet_identifier_lsb)
+}
+
+pub fn read_lines<P>(filename: P) -> io::Result<io::Lines<io::BufReader<File>>> where P: AsRef<Path> {
+    let file = File::open(filename)?;
+    Ok(io::BufReader::new(file).lines())
 }
 

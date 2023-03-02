@@ -14,7 +14,7 @@ mod wildcard;
 
 use crate::client_session::ClientSession;
 use crate::context::Context;
-use crate::message_store::MessageStore;
+use crate::message_store::{MessageStore, DEFAULT_PATH};
 use crate::read_message::{read_connect, read_messages};
 use std::collections::HashMap;
 use std::net::{Shutdown, TcpListener};
@@ -50,7 +50,7 @@ fn server_run(address: &str) -> std::io::Result<()> {
         authentication_map: authenticated_map,
     }));
     let message_store = Arc::new(Mutex::new(MessageStore {
-        messages: Vec::new(),
+        path: DEFAULT_PATH.to_string(),
     }));
 
     for stream in listener.incoming() {
@@ -64,12 +64,8 @@ fn server_run(address: &str) -> std::io::Result<()> {
                         message_store_clone.clone(),
                         tcp_stream,
                     ) {
-                        read_messages(
-                            context_clone.clone(),
-                            message_store_clone,
-                            client_session,
-                        )
-                        .ok();
+                        read_messages(context_clone.clone(), message_store_clone, client_session)
+                            .ok();
                     } else {
                         error!("Connect failed");
                     }

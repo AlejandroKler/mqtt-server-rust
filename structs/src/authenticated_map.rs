@@ -1,5 +1,4 @@
 use std::collections::HashMap;
-use std::io::BufRead;
 use crate::utils::read_lines;
 
 pub fn get_authenticated_map() -> HashMap<String, String> {

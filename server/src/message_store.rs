@@ -1,5 +1,5 @@
 use std::fs::{rename, File, OpenOptions};
-use std::io::{BufRead, BufReader, Read, Write};
+use std::io::{BufRead, BufReader, Write};
 use std::ops::Add;
 use structs::fixed_header::FixedHeader;
 use structs::puback::Puback;

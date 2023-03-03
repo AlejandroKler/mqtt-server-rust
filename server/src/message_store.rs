@@ -98,7 +98,7 @@ impl MessageStore {
                 break;
             }
 
-            let (client_id_read, _, _) = optional_message.unwrap();
+            let (client_id_read, _, publish) = optional_message.unwrap();
 
             if client_id_read == client_id {
                 continue; // Skip the message we want to delete

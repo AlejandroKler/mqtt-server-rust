@@ -6,6 +6,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use crate::client_session::ClientSession;
 use crate::context::Context;
 use crate::disconnect;
+use crate::message_store::MessageStore;
 use rand::{thread_rng, Rng};
 use structs::connack::Connack;
 use structs::connect::Connect;
@@ -16,6 +17,7 @@ use tracing::info;
 
 pub fn execute_connect(
     context: Arc<Mutex<Context>>,
+    message_store: Arc<Mutex<MessageStore>>,
     connect: &Connect,
     tcp_stream: TcpStream,
 ) -> std::io::Result<Arc<Mutex<ClientSession>>> {
@@ -46,18 +48,14 @@ pub fn execute_connect(
     // Validations
     if !login(&mutex.authentication_map, connect) {
         info!(
-            "The user {} is not authenticated",
-            connect.username.as_ref().unwrap()
+            "Client fail authentication using username {:?}",
+            connect.username
         );
         connack = Connack {
             session_present: false,
             return_code: 4, // bad username or password
         };
     }
-    info!(
-        "The user {} is authenticated",
-        connect.username.as_ref().unwrap()
-    );
 
     if connect.protocol_level != 4 {
         connack = Connack {
@@ -82,7 +80,25 @@ pub fn execute_connect(
         disconnect(arc);
         return Err(Error::new(ErrorKind::Other, "Error connecting"));
     }
+
+    if !clean_session {
+        send_unacknowledged_messages(message_store, &mut client_session);
+    }
+
     Ok(arc)
+}
+
+fn send_unacknowledged_messages(
+    message_store: Arc<Mutex<MessageStore>>,
+    client_session: &mut MutexGuard<ClientSession>,
+) {
+    let mut message_store_mutex = message_store.as_ref().lock().ok().unwrap();
+    let messages =
+        &mut message_store_mutex.get_unacknowledged_messages(client_session.client_id.to_string());
+    for m in messages {
+        m.dup_flag = true; // TODO check if this is correct
+        m.write_to(&mut client_session.tcp_stream).ok();
+    }
 }
 
 fn update_client_session(client_session: &mut MutexGuard<ClientSession>, connect: &Connect) {

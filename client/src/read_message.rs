@@ -10,10 +10,11 @@ use structs::{
     connack::Connack,
     fixed_header::FixedHeader,
     packet_type::{
-        CONNACK_PACKET_TYPE, PUBACK_PACKET_TYPE, PUBLISH_PACKET_TYPE, SUBACK_PACKET_TYPE,
+        CONN_ACK_PACKET_TYPE, PUBLISH_PACKET_TYPE, PUB_ACK_PACKET_TYPE, SUB_ACK_PACKET_TYPE,
     },
     publish::Publish,
 };
+use tracing::error;
 
 use crate::server_client::ServerSession;
 
@@ -35,13 +36,11 @@ pub fn read_one_message(arc_server_session: Arc<Mutex<ServerSession>>) -> std::i
     let fixed_header = FixedHeader::read_from(&mut server_session.tcp_stream)?;
 
     match fixed_header.packet_type {
-        CONNACK_PACKET_TYPE => handle_connack(&mut server_session, &fixed_header),
-        PUBACK_PACKET_TYPE => handle_puback(&mut server_session),
+        CONN_ACK_PACKET_TYPE => handle_connack(&mut server_session, &fixed_header),
+        PUB_ACK_PACKET_TYPE => handle_puback(&mut server_session),
         PUBLISH_PACKET_TYPE => handle_publish(&mut server_session, &fixed_header),
-        SUBACK_PACKET_TYPE => handle_suback(&mut server_session, &fixed_header),
-        _ => {
-            println!("No encontre el mensaje")
-        }
+        SUB_ACK_PACKET_TYPE => handle_suback(&mut server_session, &fixed_header),
+        _ => error!("Packet type {:?} not implemented", fixed_header.packet_type),
     }
     Ok(())
 }

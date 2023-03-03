@@ -4,14 +4,17 @@ mod errors;
 mod execute_connect;
 mod execute_disconnect;
 mod execute_pingreq;
+mod execute_puback;
 mod execute_publish;
 mod execute_subscribe;
 mod execute_unsubscribe;
+mod message_store;
 mod read_message;
 mod wildcard;
 
 use crate::client_session::ClientSession;
 use crate::context::Context;
+use crate::message_store::{MessageStore, DEFAULT_PATH};
 use crate::read_message::{read_connect, read_messages};
 use std::collections::HashMap;
 use std::net::{Shutdown, TcpListener};
@@ -46,14 +49,23 @@ fn server_run(address: &str) -> std::io::Result<()> {
         session_map: HashMap::new(),
         authentication_map: authenticated_map,
     }));
+    let message_store = Arc::new(Mutex::new(MessageStore {
+        path: DEFAULT_PATH.to_string(),
+    }));
 
     for stream in listener.incoming() {
         match stream {
             Ok(tcp_stream) => {
                 let context_clone = context.clone();
+                let message_store_clone = message_store.clone();
                 thread::spawn(move || {
-                    if let Ok(client_session) = read_connect(context_clone.clone(), tcp_stream) {
-                        read_messages(context_clone, client_session).ok();
+                    if let Ok(client_session) = read_connect(
+                        context_clone.clone(),
+                        message_store_clone.clone(),
+                        tcp_stream,
+                    ) {
+                        read_messages(context_clone.clone(), message_store_clone, client_session)
+                            .ok();
                     } else {
                         error!("Connect failed");
                     }

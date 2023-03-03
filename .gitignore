@@ -22,6 +22,11 @@ Cargo.lock
 /server/.DS_Store
 /client/.DS_Store
 /client_front/.DS_Store
+
+# Logs
 /client/logs
-/client_front/logs
 /server/logs
+
+# Message store files
+/server/message_store.txt
+/server/test_message_store.txt

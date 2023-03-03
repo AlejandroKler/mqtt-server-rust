@@ -1,5 +1,5 @@
 use crate::fixed_header::FixedHeader;
-use crate::packet_type::SUBACK_PACKET_TYPE;
+use crate::packet_type::SUB_ACK_PACKET_TYPE;
 use std::io::{Read, Write};
 
 #[derive(Debug, PartialEq)]
@@ -36,7 +36,7 @@ impl Suback {
         }
 
         let fixed_header = FixedHeader {
-            packet_type: SUBACK_PACKET_TYPE,
+            packet_type: SUB_ACK_PACKET_TYPE,
             flags: 0,
             remaining_length: remaining_length as u32,
         };

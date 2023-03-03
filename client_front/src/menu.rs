@@ -1,16 +1,11 @@
 use crate::server_client::ServerSession;
-use std::io::{stdin, stdout, Write};
-use std::str::FromStr;
 use std::sync::{Arc, Mutex};
 use structs::connect::Connect;
 use structs::disconnect::Disconnect;
 use structs::publish::Publish;
-use structs::subscribe::{Subscribe, SubscribeTopic};
+use structs::subscribe::{Subscribe};
 use structs::unsubscribe::Unsubscribe;
 
-pub mod menu {
-
-}
 pub(crate) fn send_publish(server_session: Arc<Mutex<ServerSession>>, publish: &Publish) -> std::io::Result<()> {
     let mut mutex = server_session.as_ref().lock().ok().unwrap();
     publish.write_to(&mut mutex.tcp_stream)?;
@@ -39,7 +34,7 @@ pub(crate) fn send_unsubscribe(server_session: Arc<Mutex<ServerSession>>, unsubs
     Ok(())
 }
 
-fn send_disconnect(server_session: Arc<Mutex<ServerSession>>) -> std::io::Result<()> {
+pub(crate) fn send_disconnect(server_session: Arc<Mutex<ServerSession>>) -> std::io::Result<()> {
     let d = Disconnect {};
     let mut mutex = server_session.as_ref().lock().ok().unwrap();
     d.write_to(&mut mutex.tcp_stream)?;

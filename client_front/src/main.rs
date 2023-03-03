@@ -7,7 +7,7 @@ extern crate core;
 
 use std::net::TcpStream;
 use std::sync::Arc;
-use std::sync::mpsc::{Sender, Receiver, channel};
+use std::sync::mpsc::{channel};
 use std::sync::Mutex;
 use std::thread;
 use structs::config::Config;
@@ -23,7 +23,7 @@ use crate::front::make_front;
 
 fn main() -> Result<(), ()> {
     let config = Config::get_config().unwrap();
-    let file_appender = tracing_appender::rolling::never("logs", config.logging_file.to_string());
+    let file_appender = tracing_appender::rolling::never("logs", &config.logging_file);
     let (non_blocking, _guard) = tracing_appender::non_blocking(file_appender);
     let subscriber = FmtSubscriber::builder()
         .with_max_level(Level::TRACE)
@@ -43,7 +43,7 @@ fn client_run(address: &str) -> std::io::Result<()> {
 
     let arch = Arc::new(Mutex::new(server_session));
 
-    let clone = arch.clone();
+    let clone = arch;
 
     make_front(clone.clone());
 
@@ -58,7 +58,8 @@ fn client_run(address: &str) -> std::io::Result<()> {
 
 fn get_session(tcp_stream: TcpStream) -> ServerSession {
     let (publish_tx, publish_rx) = channel();
-    ServerSession { tcp_stream, publish_sender: publish_tx, publish_receiver: publish_rx }
+    let (puback_tx, puback_rx) = channel();
+    ServerSession { tcp_stream, publish_sender: publish_tx, publish_receiver: publish_rx, puback_sender: puback_tx, puback_receiver: puback_rx }
 }
 
 #[cfg(test)]

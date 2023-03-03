@@ -3,7 +3,6 @@ use std::{
     sync::{Arc, Mutex},
     time::Duration,
 };
-use std::sync::mpsc::Sender;
 
 use structs::puback::Puback;
 use structs::suback::Suback;
@@ -18,7 +17,6 @@ use structs::{
 use structs::unsuback::Unsuback;
 
 use tracing::info;
-use tracing::Level;
 
 use crate::server_client::ServerSession;
 
@@ -85,6 +83,7 @@ fn handle_publish(server_session: &mut ServerSession, fixed_header: &FixedHeader
 fn handle_puback(server_session: &mut ServerSession) {
     let packet = Puback::read_from(&mut server_session.tcp_stream).unwrap();
     println!("Recibió {:?}", packet);
+    server_session.puback_sender.send(packet).expect("Error sending puback by channel");
 }
 
 fn handle_suback(server_session: &mut ServerSession, fixed_header: &FixedHeader) {

@@ -1,23 +1,18 @@
 extern crate core;
 
-use gtk::{prelude::*, Button, Box, CellRendererText, Label, ListStore, Notebook, Orientation, ScrolledWindow, TreeView, TreeViewColumn, TextView, Entry, ListBox, ListBoxRow, Adjustment, glib};
-use std::rc::Rc;
+use gtk::{prelude::*, Button, Box, CellRendererText, Label, ListStore, Notebook, Orientation, ScrolledWindow, TreeView, TreeViewColumn, Entry, Adjustment, glib, MessageDialog, MessageType, ButtonsType};
 use crate::server_client::ServerSession;
 use crate::menu::{send_connect, send_unsubscribe};
 use crate::menu::send_publish;
 use crate::menu::send_subscribe;
+use crate::menu::send_disconnect;
 use structs::connect::Connect;
 use gtk::traits::TreeViewColumnExt;
 
-use std::{
-    net::TcpStream,
-    sync::{Arc, Mutex},
-};
-use gtk::xlib::Window;
+use std::{sync::{Arc, Mutex}};
 use structs::publish::Publish;
 use structs::subscribe::{Subscribe, SubscribeTopic};
 use structs::unsubscribe::{Unsubscribe, UnsubscribeTopic};
-
 
 pub(crate) fn make_front(server_session: Arc<Mutex<ServerSession>>) {
     // Initialize GTK
@@ -36,10 +31,34 @@ pub(crate) fn make_front(server_session: Arc<Mutex<ServerSession>>) {
 
     subscription_page(server_session.clone(), notebook.clone());
 
+    // Listen for alert messages and display them in the main event loop
+    listen_for_alert_messages(server_session.clone(), &window);
+
     window.add(&notebook);
     window.show_all();
 
-    //app.run();
+    window.connect_destroy(move |_| {
+        let cloned_session = server_session.clone();
+        send_disconnect(cloned_session).expect("Error at disconnect");
+        gtk::main_quit();
+    });
+
+}
+
+
+fn listen_for_alert_messages(server_session: Arc<Mutex<ServerSession>>, window: &gtk::Window) {
+    let window = window.clone();
+
+    let dialog = Mutex::new(MessageDialog::new(Some(&window), gtk::DialogFlags::MODAL, MessageType::Info, ButtonsType::Ok, "Mensaje publicado"));
+
+    glib::timeout_add_local(std::time::Duration::from_millis(100), move || {
+        let server_session = server_session.as_ref().lock().ok().unwrap();
+        if let Ok(_message) = server_session.puback_receiver.try_recv() {
+            let dialog_guard = dialog.lock().unwrap();
+            dialog_guard.show_all();
+        }
+        Continue(true)
+    });
 }
 
 fn connect_page(server_session: Arc<Mutex<ServerSession>>, notebook: Notebook) {
@@ -66,12 +85,12 @@ fn connect_page(server_session: Arc<Mutex<ServerSession>>, notebook: Notebook) {
     let last_will_message_label = Label::new(Some("Last Will Message:"));
     let last_will_message_entry = Entry::new();
 
-    let clone = server_session.clone();
+    let clone = server_session;
 
     let connect_button = Button::with_label("Conectar");
     connect_button.connect_clicked({
-        let ip_entry = ip_entry.clone();
-        let port_entry = port_entry.clone();
+        let _ip_entry = ip_entry.clone();
+        let _port_entry = port_entry.clone();
         let client_id_entry = client_id_entry.clone();
         let username_entry = username_entry.clone();
         let password_entry = password_entry.clone();
@@ -89,7 +108,7 @@ fn connect_page(server_session: Arc<Mutex<ServerSession>>, notebook: Notebook) {
                 will_retain: false,
                 will_topic: Some(last_will_topic_entry.text().to_string()),
                 will_message: Some(last_will_message_entry.text().to_string().into_bytes()),
-                qos: 0,
+                qos: 1,
             };
 
             let clone_ref = &clone;
@@ -132,8 +151,6 @@ fn publish_page(server_session: Arc<Mutex<ServerSession>>, notebook: Notebook) {
     let topic_label = Label::new(Some("Tópico:"));
     let topic_entry = Entry::new();
 
-    let clone = server_session.clone();
-
     let publish_button = Button::with_label("Publicar");
     publish_button.connect_clicked({
         let topic_entry = topic_entry.clone();
@@ -142,7 +159,7 @@ fn publish_page(server_session: Arc<Mutex<ServerSession>>, notebook: Notebook) {
             // Lógica de publicación
             let publish = Publish{
                 dup_flag: false,
-                qos: 0,
+                qos: 1,
                 retain_flag: false,
                 topic_name: topic_entry.text().to_string(),
                 packet_identifier_msb: 0,
@@ -150,7 +167,7 @@ fn publish_page(server_session: Arc<Mutex<ServerSession>>, notebook: Notebook) {
                 payload: message_entry.text().into_bytes()
             };
 
-            let clone_ref = &clone;
+            let clone_ref = &server_session;
             let publish_ref = &publish;
 
             send_publish(clone_ref.clone(), publish_ref).ok();
@@ -168,21 +185,18 @@ fn publish_page(server_session: Arc<Mutex<ServerSession>>, notebook: Notebook) {
     publish_page.pack_start(&publish_result_label, false, false, 0);
 
     notebook.append_page(&publish_page, Some(&Label::new(Some("Publicación"))));
+
 }
 
 fn subscription_page(server_session: Arc<Mutex<ServerSession>>, notebook: Notebook) {
-    // SUBSCRIPCION 2
-
+    // SUBSCRIPCION
     let subscription_label = Label::new(Some("Subscription"));
-    // notebook.append_page(&subscription_label, None::<&gtk::Widget>);
 
     let subscription_box = Box::new(Orientation::Vertical, 10);
     subscription_box.set_border_width(10);
 
-    // let add_topic_label = Label::new(Some("Tópico:"));
-    // let add_topic_entry = Entry::new();
-    let add_topic_entry = TextView::new();
-    let add_topic_entry_buffer = add_topic_entry.buffer().unwrap();
+    let add_topic_label = Label::new(Some("Tópico:"));
+    let add_topic_entry = Entry::new();
 
     let add_topic_button = Button::with_label("Add Topic");
 
@@ -199,22 +213,17 @@ fn subscription_page(server_session: Arc<Mutex<ServerSession>>, notebook: Notebo
 
     add_topic_button.connect_clicked({
         let topic_list_store = topic_list_store.clone();
-        let add_topic_entry_buffer = add_topic_entry_buffer.clone();
+        let add_topic_entry = add_topic_entry.clone();
         move |_| {
-            let topic = add_topic_entry_buffer.text(&add_topic_entry_buffer.start_iter(), &add_topic_entry_buffer.end_iter(), true).unwrap().to_string();
+            let topic = add_topic_entry.text().to_string();
             let values = &[&topic.to_value()];
             let values_with_indices: &[(u32, &dyn ToValue)] = &[(0, values[0])];
             topic_list_store.set(&topic_list_store.append(), values_with_indices);
 
-            let mut subscribe_topics = Vec::new();
-
-
-            // acquire the lock and push the new topic
-            //let mut topics = subscribe_topics.lock().unwrap();
-            subscribe_topics.push(SubscribeTopic {
+            let subscribe_topics = vec![SubscribeTopic {
                 topic_filter: topic,
                 qos: 0,
-            });
+            }];
 
             let subscribe = Subscribe {
                 payload: subscribe_topics,
@@ -233,6 +242,7 @@ fn subscription_page(server_session: Arc<Mutex<ServerSession>>, notebook: Notebo
     scrolled_window.add(&topic_list);
     scrolled_window.set_policy(gtk::PolicyType::Automatic, gtk::PolicyType::Automatic);
 
+    subscription_box.add(&add_topic_label);
     subscription_box.add(&add_topic_entry);
     subscription_box.add(&add_topic_button);
     subscription_box.add(&scrolled_window);
@@ -259,20 +269,16 @@ fn subscription_page(server_session: Arc<Mutex<ServerSession>>, notebook: Notebo
     let clone = server_session.clone();
 
     remove_topic_button.connect_clicked({
-        let topic_list = topic_list.clone();
-        let topic_list_store = topic_list_store.clone();
         move |_| {
             let (selected_rows, _) = topic_list.selection().selected_rows();
             for path in &selected_rows {
-                let iter = topic_list_store.iter(&path).unwrap();
+                let iter = topic_list_store.iter(path).unwrap();
                 let topic_value = topic_list_store.value(&iter, 0).get::<String>().unwrap();
                 topic_list_store.remove(&iter);
 
-                let mut unsubscribe_topics = Vec::new();
-
-                unsubscribe_topics.push(UnsubscribeTopic {
+                let unsubscribe_topics = vec![UnsubscribeTopic {
                     topic_filter: topic_value
-                });
+                }];
 
                 let unsubscribe = Unsubscribe {
                     payload: unsubscribe_topics,
@@ -294,19 +300,14 @@ fn subscription_page(server_session: Arc<Mutex<ServerSession>>, notebook: Notebo
 
     subscription_box.add(&scrolled_window);
 
-    // Clone the message_list_store to pass into the message listener thread
-    let message_list_store_clone = message_list_store.clone();
-
-
-    let clone = server_session.clone();
     // Spawn a new thread to listen for incoming messages and add them to the message list
     glib::timeout_add_local(std::time::Duration::from_millis(100), move || {
-        let server_session = clone.as_ref().lock().ok().unwrap();
+        let server_session = server_session.as_ref().lock().ok().unwrap();
         if let Ok(message) = server_session.publish_receiver.try_recv() {
             // Add the message to the message_list_store
-            let values = &[&String::from_utf8(message.payload.clone()).unwrap(), &String::from_utf8(message.payload.clone()).unwrap()];
+            let values = &[&String::from_utf8(message.payload.clone()).unwrap(), &message.topic_name];
             let values_with_indices: &[(u32, &dyn ToValue)] = &[(0, values[0]), (1, values[1])];
-            message_list_store_clone.set(&message_list_store_clone.append(), values_with_indices);
+            message_list_store.set(&message_list_store.append(), values_with_indices);
         }
         glib::Continue(true)
     });

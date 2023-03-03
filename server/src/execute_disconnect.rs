@@ -11,5 +11,6 @@ pub fn execute_disconnect(
     _context: Arc<Mutex<Context>>,
     _client_session: &mut ClientSession,
 ) -> std::result::Result<(), Box<dyn error::Error>> {
+    // TODO should remove messages from message store?
     Err(Box::new(ShouldDisconnect {}))
 }

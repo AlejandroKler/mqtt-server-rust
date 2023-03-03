@@ -83,6 +83,9 @@ pub fn execute_connect(
 
     if !clean_session {
         send_unacknowledged_messages(message_store, &mut client_session);
+    } else {
+        let mut message_store_mutex = message_store.as_ref().lock().ok().unwrap();
+        message_store_mutex.remove_messages(client_session.client_id.to_string());
     }
 
     Ok(arc)

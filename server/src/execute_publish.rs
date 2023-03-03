@@ -51,20 +51,20 @@ fn iterate_subscriptions_and_send(
     client_session: &mut ClientSession,
     original_publish: &Publish,
 ) {
-    if !client_session.connected {
+    if !client_session.connected && original_publish.qos == 0 {
         return;
     }
     let original_topic = original_publish.topic_name.clone();
     for s in &client_session.subscriptions {
         if topic_match(&s.topic, &original_topic) {
             let new_publish = generate_publish(original_publish);
-            message_store
-                .as_ref()
-                .lock()
-                .ok()
-                .unwrap()
-                .save_publish_before_send(client_session.client_id.to_string(), &new_publish);
-            new_publish.write_to(&mut client_session.tcp_stream).ok();
+            if original_publish.qos > 0 {
+                let mut ms = message_store.as_ref().lock().ok().unwrap();
+                ms.save_publish_before_send(client_session.client_id.to_string(), &new_publish);
+            }
+            if client_session.connected {
+                new_publish.write_to(&mut client_session.tcp_stream).ok();
+            }
             break; // Only dispatch one message per client.
         }
     }

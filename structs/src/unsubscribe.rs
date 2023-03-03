@@ -60,7 +60,7 @@ impl Unsubscribe {
         let mut payload: Vec<UnsubscribeTopic> = Vec::new();
 
         let mut remaining_length = fixed_header.remaining_length;
-        remaining_length -= 2; // variable header + msb + lsb
+        remaining_length -= 3; // variable header + msb + lsb
         while remaining_length > 0 {
             let unsubscribe_topic = UnsubscribeTopic::read_from(stream)?;
             remaining_length -= unsubscribe_topic.size() as u32;

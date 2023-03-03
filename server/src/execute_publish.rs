@@ -3,7 +3,9 @@ use structs::puback::Puback;
 use tracing::info;
 
 use structs::publish::Publish;
+use structs::utils::create_packet_identifier;
 
+use crate::message_store::MessageStore;
 use crate::wildcard::topic_match;
 use crate::{client_session::ClientSession, context::Context};
 
@@ -13,59 +15,86 @@ use crate::{client_session::ClientSession, context::Context};
 
 pub fn execute_publish(
     context: Arc<Mutex<Context>>,
+    message_store: Arc<Mutex<MessageStore>>,
     publish: &Publish,
     client_session: &mut ClientSession,
 ) -> std::io::Result<()> {
-    let topic = publish.topic_name.clone();
-
-    let mut message = Publish {
-        dup_flag: false, // This is the first time this message is sended.
-        qos: publish.qos,
-        retain_flag: publish.retain_flag,
-        topic_name: topic.clone(),
-        packet_identifier_msb: 0,
-        packet_identifier_lsb: 0,
-        payload: publish.payload.clone(),
-    };
-
-    let mutex = context.as_ref().lock().ok().unwrap();
-    for (client_id, arc_other_client_session) in &mutex.session_map {
-        if *client_id == client_session.client_id {
-            iterate_subscriptions_and_send(client_session, topic.clone(), &mut message);
-        } else {
-            let mut lock = arc_other_client_session.lock();
-            let other_client_session = lock.as_deref_mut().unwrap();
-            iterate_subscriptions_and_send(other_client_session, topic.clone(), &mut message);
-        }
-    }
-    drop(mutex);
+    send_new_publish_to_subscribers(context, message_store, publish, client_session);
 
     if publish.qos == 1 {
-        let puback = Puback {
-            packet_identifier_msb: publish.packet_identifier_msb,
-            packet_identifier_lsb: publish.packet_identifier_lsb,
-        };
-        info!(
-            "Sending {:?} to client {}",
-            puback, client_session.client_id
-        );
-        puback.write_to(&mut client_session.tcp_stream)?;
+        send_puback(publish, client_session);
     }
     Ok(())
 }
 
-fn iterate_subscriptions_and_send(
+fn send_new_publish_to_subscribers(
+    context: Arc<Mutex<Context>>,
+    message_store: Arc<Mutex<MessageStore>>,
+    publish: &Publish,
     client_session: &mut ClientSession,
-    topic: String,
-    message: &mut Publish,
+) {
+    let mutex = context.as_ref().lock().ok().unwrap();
+    for (client_id, arc_other_client_session) in &mutex.session_map {
+        if *client_id == client_session.client_id {
+            iterate_subscriptions_and_send(message_store.clone(), client_session, publish);
+        } else {
+            let mut lock = arc_other_client_session.lock();
+            let other_client_session = lock.as_deref_mut().unwrap();
+            iterate_subscriptions_and_send(message_store.clone(), other_client_session, publish);
+        }
+    }
+    drop(mutex);
+}
+
+fn iterate_subscriptions_and_send(
+    message_store: Arc<Mutex<MessageStore>>,
+    client_session: &mut ClientSession,
+    original_publish: &Publish,
 ) {
     if !client_session.connected {
         return;
     }
+    let original_topic = original_publish.topic_name.clone();
     for s in &client_session.subscriptions {
-        if topic_match(&s.topic, &topic) {
-            message.write_to(&mut client_session.tcp_stream).ok();
+        if topic_match(&s.topic, &original_topic) {
+            let new_publish = generate_publish(original_publish);
+            message_store
+                .as_ref()
+                .lock()
+                .ok()
+                .unwrap()
+                .save_publish_before_send(client_session.client_id.to_string(), &new_publish);
+            new_publish.write_to(&mut client_session.tcp_stream).ok();
             break; // Only dispatch one message per client.
         }
     }
+}
+
+fn generate_publish(original_publish: &Publish) -> Publish {
+    let mut msb = 0;
+    let mut lsb = 0;
+    if original_publish.qos > 0 {
+        (msb, lsb) = create_packet_identifier();
+    }
+    Publish {
+        dup_flag: false, // This is the first time this message is sent.
+        qos: original_publish.qos,
+        retain_flag: original_publish.retain_flag,
+        topic_name: original_publish.topic_name.clone(),
+        packet_identifier_msb: msb,
+        packet_identifier_lsb: lsb,
+        payload: original_publish.payload.clone(),
+    }
+}
+
+fn send_puback(publish: &Publish, client_session: &mut ClientSession) {
+    let puback = Puback {
+        packet_identifier_msb: publish.packet_identifier_msb,
+        packet_identifier_lsb: publish.packet_identifier_lsb,
+    };
+    info!(
+        "Sending {:?} to client {}",
+        puback, client_session.client_id
+    );
+    puback.write_to(&mut client_session.tcp_stream).ok();
 }

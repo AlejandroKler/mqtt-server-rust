@@ -181,21 +181,25 @@ fn publish_page(server_session: Arc<Mutex<ServerSession>>, notebook: Notebook) {
     let message_entry = Entry::new();
     let topic_label = Label::new(Some("Tópico:"));
     let topic_entry = Entry::new();
-    let retained_flag_label = Label::new(Some("Mensajes retenidos:"));
+    let retained_flag_label = Label::new(Some("Mensajes retenidos "));
 
     let switch = Switch::new();
+
+    let qos_label = Label::new(Some("QoS "));
+    let qos = Switch::new();
 
     let publish_button = Button::with_label("Publicar");
     publish_button.connect_clicked({
         let topic_entry = topic_entry.clone();
         let message_entry = message_entry.clone();
         let switch = switch.clone();
+        let qos = qos.clone();
         move |_| {
             // Lógica de publicación
             let (msb, lsb) = create_packet_identifier();
             let publish = Publish{
                 dup_flag: false,
-                qos: 1,
+                qos: if qos.is_active() { 1 } else { 0 },
                 retain_flag: switch.is_active(),
                 topic_name: topic_entry.text().to_string(),
                 packet_identifier_msb: msb,
@@ -210,24 +214,25 @@ fn publish_page(server_session: Arc<Mutex<ServerSession>>, notebook: Notebook) {
         }
     });
 
-    let publish_result_label = Label::new(Some(""));
-    publish_result_label.set_halign(gtk::Align::End);
-
     publish_page.pack_start(&message_label, false, false, 0);
     publish_page.pack_start(&message_entry, false, false, 0);
     publish_page.pack_start(&topic_label, false, false, 0);
     publish_page.pack_start(&topic_entry, false, false, 0);
-    publish_page.pack_start(&retained_flag_label, false, false, 0);
 
     // Create a vertical box
     let vbox_inner = Box::new(gtk::Orientation::Horizontal, 30);
+    vbox_inner.add(&retained_flag_label);
     vbox_inner.add(&switch);
 
     publish_page.pack_start(&vbox_inner, false, false, 0);
 
+    let vbox_qos = Box::new(gtk::Orientation::Horizontal, 30);
+    vbox_qos.add(&qos_label);
+    vbox_qos.add(&qos);
+    publish_page.pack_start(&vbox_qos, false, false, 0);
+
     // publish_page.pack_start(&switch, false, false, 0);
     publish_page.pack_start(&publish_button, false, false, 0);
-    publish_page.pack_start(&publish_result_label, false, false, 0);
 
     notebook.append_page(&publish_page, Some(&Label::new(Some("Publicación"))));
 

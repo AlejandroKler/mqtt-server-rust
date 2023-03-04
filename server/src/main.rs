@@ -9,7 +9,6 @@ mod execute_publish;
 mod execute_subscribe;
 mod execute_unsubscribe;
 mod message_store;
-mod persisted_session;
 mod read_message;
 mod stream_wrapper;
 mod wildcard;

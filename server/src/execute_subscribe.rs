@@ -29,7 +29,11 @@ pub fn execute_subscribe(
             );
             result.push(topic.qos);
 
-            send_retained_messages(client_session, retained_message_store.clone(), topic.topic.clone());
+            send_retained_messages(
+                client_session,
+                retained_message_store.clone(),
+                topic.topic.clone(),
+            );
         } else {
             result.push(0x80_u8);
         }
@@ -51,10 +55,13 @@ pub fn execute_subscribe(
     Ok(())
 }
 
-fn send_retained_messages(client_session: &mut ClientSession, retained_message_store: Arc<Mutex<MessageStore>>, topic: String) {
+fn send_retained_messages(
+    client_session: &mut ClientSession,
+    retained_message_store: Arc<Mutex<MessageStore>>,
+    topic: String,
+) {
     let mut retained_message_store_mutex = retained_message_store.as_ref().lock().ok().unwrap();
-    let messages =
-        &mut retained_message_store_mutex.get_unacknowledged_messages(topic);
+    let messages = &mut retained_message_store_mutex.get_unacknowledged_messages(topic);
     for m in messages {
         m.dup_flag = true;
         m.write_to(&mut client_session.stream.write()).ok();

@@ -17,6 +17,7 @@ mod wildcard;
 
 use crate::client_session::ClientSession;
 use crate::context::Context;
+use crate::errors::ShouldDeleteSession;
 use crate::message_store::{MessageStore, DEFAULT_PATH, DEFAULT_RETAINED_PATH};
 use crate::read_message::{read_connect, read_messages};
 use crate::stream_wrapper::StreamWrapper;
@@ -68,8 +69,18 @@ fn server_run(address: &str) -> std::io::Result<()> {
                         message_store_clone.clone(),
                         StreamWrapper::new(tcp_stream),
                     ) {
-                        read_messages(context_clone.clone(), message_store_clone, client_session, retained_message_store_clone)
-                            .ok();
+                        if let Err(err) = read_messages(
+                            context_clone.clone(),
+                            message_store_clone,
+                            client_session.clone(),
+                            retained_message_store_clone,
+                        ) {
+                            if err.is::<ShouldDeleteSession>() {
+                                let mut context_mtx = context_clone.as_ref().lock().ok().unwrap();
+                                let cs = client_session.as_ref().lock().unwrap();
+                                context_mtx.delete_from_session_map(cs.client_id());
+                            }
+                        }
                     } else {
                         error!("Connect failed");
                     }
@@ -87,12 +98,4 @@ pub fn disconnect(client_session: Arc<Mutex<ClientSession>>) {
     session.connected = false;
     session.stream.shutdown().unwrap();
     info!("Disconnected client {}", session.client_id());
-}
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn test_sample_server() {
-        assert_eq!(1, 1)
-    }
 }

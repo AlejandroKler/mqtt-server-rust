@@ -130,22 +130,6 @@ fn there_are_messages(arc_client_session: Arc<Mutex<ClientSession>>, arc: Arc<Mu
     }
 }
 
-fn there_are_messages_stream_conn(tcp_stream: &TcpStream) -> bool {
-    tcp_stream
-        .set_read_timeout(Some(Duration::new(0, 300)))
-        .ok();
-    let mut buf = [0u8; 1];
-    let peek = tcp_stream.peek(&mut buf);
-    if peek.is_err() {
-        return false
-    }
-    tcp_stream.set_read_timeout(None).ok();
-    if peek.unwrap() > 0 {
-        return true
-    }
-    return false
-}
-
 fn there_are_messages_stream(tcp_stream: &TcpStream) -> Result<bool, Box<MyError>> {
     tcp_stream
         .set_read_timeout(Some(Duration::new(0, 300)))

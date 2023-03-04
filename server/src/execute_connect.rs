@@ -1,12 +1,12 @@
 use std::collections::HashMap;
 use std::io::{Error, ErrorKind};
-use std::net::TcpStream;
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use crate::client_session::ClientSession;
 use crate::context::Context;
 use crate::disconnect;
 use crate::message_store::MessageStore;
+use crate::stream_wrapper::StreamWrapper;
 use rand::{thread_rng, Rng};
 use structs::connack::Connack;
 use structs::connect::Connect;
@@ -19,7 +19,7 @@ pub fn execute_connect(
     context: Arc<Mutex<Context>>,
     message_store: Arc<Mutex<MessageStore>>,
     connect: &Connect,
-    tcp_stream: TcpStream,
+    stream: StreamWrapper,
 ) -> std::io::Result<Arc<Mutex<ClientSession>>> {
     let mut mutex = context.as_ref().lock().ok().unwrap();
     let mut client_id = connect.client_id.clone();
@@ -31,7 +31,7 @@ pub fn execute_connect(
     }
 
     let (new_client_session, session_present) =
-        manage_session(&mut mutex, &client_id, clean_session, tcp_stream);
+        manage_session(&mut mutex, &client_id, clean_session, stream);
 
     // Update context map
     let arc = Arc::new(Mutex::new(new_client_session));
@@ -74,7 +74,7 @@ pub fn execute_connect(
         "Sending {:?} to client {}",
         connack, client_session.client_id
     );
-    connack.write_to(&mut client_session.tcp_stream).ok();
+    connack.write_to(client_session.stream.write()).ok();
 
     if connack.return_code != 0 {
         disconnect(arc);
@@ -100,7 +100,7 @@ fn send_unacknowledged_messages(
         &mut message_store_mutex.get_unacknowledged_messages(client_session.client_id.to_string());
     for m in messages {
         m.dup_flag = true; // TODO check if this is correct
-        m.write_to(&mut client_session.tcp_stream).ok();
+        m.write_to(client_session.stream.write()).ok();
     }
 }
 
@@ -125,7 +125,7 @@ fn manage_session(
     mutex: &mut MutexGuard<Context>,
     client_id: &str,
     connect_clean_session: bool,
-    tcp_stream: TcpStream,
+    stream: StreamWrapper,
 ) -> (ClientSession, bool) {
     let option_session = mutex.get_from_session_map(client_id);
 
@@ -137,15 +137,15 @@ fn manage_session(
 
         // We should not restore session if clean_session is set to 1
         if connect_clean_session || old_session.clean_session {
-            new_client_session = ClientSession::create(tcp_stream, client_id.to_string());
+            new_client_session = ClientSession::create(stream, client_id.to_string());
         } else {
             new_client_session =
-                ClientSession::restore_session(old_session, tcp_stream, client_id.to_string());
+                ClientSession::restore_session(old_session, stream, client_id.to_string());
             session_present = true;
         }
         drop(locked_client_session);
     } else {
-        new_client_session = ClientSession::create(tcp_stream, client_id.to_string());
+        new_client_session = ClientSession::create(stream, client_id.to_string());
     }
     (new_client_session, session_present)
 }

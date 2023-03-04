@@ -104,7 +104,7 @@ fn read_one_message(
             &mut client_session,
             &fixed_header,
         )?,
-        DISCONNECT_PACKET_TYPE => handle_disconnect(context, &mut client_session)?,
+        DISCONNECT_PACKET_TYPE => handle_disconnect(message_store, &mut client_session)?,
         PUB_ACK_PACKET_TYPE => handle_puback(message_store, &mut client_session)?,
         _ => {}
     }
@@ -200,7 +200,7 @@ fn handle_puback(
 }
 
 fn handle_disconnect(
-    context: Arc<Mutex<Context>>,
+    message_store: Arc<Mutex<MessageStore>>,
     client_session: &mut ClientSession,
 ) -> Result<(), Box<dyn error::Error>> {
     let packet = Disconnect::read_from(client_session.stream.read())?;
@@ -209,5 +209,5 @@ fn handle_disconnect(
         packet,
         client_session.client_id()
     );
-    execute_disconnect(context, client_session)
+    execute_disconnect(message_store, client_session)
 }

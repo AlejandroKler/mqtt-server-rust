@@ -3,10 +3,6 @@ use std::{
     sync::{Arc, Mutex},
     time::Duration,
 };
-use std::borrow::Borrow;
-use std::error::Error;
-use std::net::TcpStream;
-use std::ptr::null;
 use structs::disconnect::Disconnect;
 use structs::puback::Puback;
 use structs::{

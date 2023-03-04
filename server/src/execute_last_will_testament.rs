@@ -1,5 +1,4 @@
 use std::sync::{Arc, Mutex};
-use structs::puback::Puback;
 use tracing::info;
 
 use structs::publish::Publish;
@@ -8,6 +7,7 @@ use structs::utils::create_packet_identifier;
 use crate::message_store::MessageStore;
 use crate::wildcard::topic_match;
 use crate::{client_session::ClientSession, context::Context};
+use crate::execute_publish::generate_publish;
 
 /// Given a context, a Publish and a ClientSession, all the users topics are iterated
 /// to see if they coincide with the Publish topic, if it matches, the message is sent.
@@ -49,7 +49,8 @@ fn iterate_subscriptions_and_send(
     let last_will_topic = client_session.will_topic.as_ref().clone();
     for s in &other_client_session.subscriptions {
         if topic_match(&s.topic, &last_will_topic.clone().unwrap()) {
-            let new_publish = generate_last_will_publish(client_session);
+            let publish = build_publish(client_session);
+            let new_publish = generate_publish(&publish);
             if client_session.will_qos > 0 {
                 let mut ms = message_store.as_ref().lock().ok().unwrap();
                 ms.save_publish_before_send(other_client_session.client_id.to_string(), &new_publish);
@@ -66,12 +67,7 @@ fn iterate_subscriptions_and_send(
     }
 }
 
-fn generate_last_will_publish(client_session: &mut ClientSession) -> Publish {
-    let mut msb = 0;
-    let mut lsb = 0;
-    if client_session.will_qos > 0 {
-        (msb, lsb) = create_packet_identifier();
-    }
+fn build_publish(client_session: &mut ClientSession) -> Publish {
     Publish {
         dup_flag: false, // This is the first time this message is sent.
         qos: client_session.will_qos,
@@ -81,16 +77,4 @@ fn generate_last_will_publish(client_session: &mut ClientSession) -> Publish {
         packet_identifier_lsb: lsb,
         payload: client_session.will_message.as_ref().unwrap().clone(),
     }
-}
-
-fn send_puback(publish: &Publish, client_session: &mut ClientSession) {
-    let puback = Puback {
-        packet_identifier_msb: publish.packet_identifier_msb,
-        packet_identifier_lsb: publish.packet_identifier_lsb,
-    };
-    info!(
-        "Sending {:?} to client {}",
-        puback, client_session.client_id
-    );
-    puback.write_to(&mut client_session.stream.write()).ok();
 }

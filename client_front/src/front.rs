@@ -88,8 +88,14 @@ fn connect_page(server_session: Arc<Mutex<ServerSession>>, notebook: Notebook) {
     let password_entry = Entry::new();
     let last_will_topic_label = Label::new(Some("Last Will Topic:"));
     let last_will_topic_entry = Entry::new();
-    let last_will_message_label = Label::new(Some("Last Will Message:"));
+    let last_will_message_label = Label::new(Some("Last Will Message "));
     let last_will_message_entry = Entry::new();
+    let qos_label = Label::new(Some("QoS "));
+    let qos = Switch::new();
+    let clean_session_label = Label::new(Some("Clean Session "));
+    let clean_session = Switch::new();
+    let will_retain_label = Label::new(Some("Will Retain "));
+    let will_retain = Switch::new();
 
     let clone = server_session;
 
@@ -102,19 +108,22 @@ fn connect_page(server_session: Arc<Mutex<ServerSession>>, notebook: Notebook) {
         let password_entry = password_entry.clone();
         let last_will_topic_entry = last_will_topic_entry.clone();
         let last_will_message_entry = last_will_message_entry.clone();
+        let clean_session = clean_session.clone();
+        let will_retain = will_retain.clone();
+        let qos = qos.clone();
         move |_| {
             let connect = Connect {
                 protocol: "MQTT".to_string(),
                 protocol_level: 4,
                 username: Some(username_entry.text().to_string()),
                 password: Some(password_entry.text().to_string().into_bytes()),
-                clean_session: false,
+                clean_session: clean_session.is_active(),
                 keep_alive: 0,
                 client_id: client_id_entry.text().to_string(),
-                will_retain: false,
+                will_retain: will_retain.is_active(),
                 will_topic: Some(last_will_topic_entry.text().to_string()),
                 will_message: Some(last_will_message_entry.text().to_string().into_bytes()),
-                qos: 1,
+                qos: if qos.is_active() { 1 } else { 0 },
             };
 
             let clone_ref = &clone;
@@ -138,6 +147,22 @@ fn connect_page(server_session: Arc<Mutex<ServerSession>>, notebook: Notebook) {
     connect_page.pack_start(&last_will_topic_entry, false, false, 0);
     connect_page.pack_start(&last_will_message_label, false, false, 0);
     connect_page.pack_start(&last_will_message_entry, false, false, 0);
+
+    let vbox_qos = Box::new(gtk::Orientation::Horizontal, 30);
+    vbox_qos.add(&qos_label);
+    vbox_qos.add(&qos);
+    connect_page.pack_start(&vbox_qos, false, false, 0);
+
+    let vbox_clean_session = Box::new(gtk::Orientation::Horizontal, 30);
+    vbox_clean_session.add(&clean_session_label);
+    vbox_clean_session.add(&clean_session);
+    connect_page.pack_start(&vbox_clean_session, false, false, 0);
+
+    let vbox_will_retain = Box::new(gtk::Orientation::Horizontal, 30);
+    vbox_will_retain.add(&will_retain_label);
+    vbox_will_retain.add(&will_retain);
+    connect_page.pack_start(&vbox_will_retain, false, false, 0);
+
     connect_page.pack_start(&connect_button, false, false, 0);
 
     notebook.append_page(&connect_page, Some(&Label::new(Some("Conexión"))));

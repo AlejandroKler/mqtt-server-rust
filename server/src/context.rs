@@ -2,6 +2,7 @@ use std::{
     collections::HashMap,
     sync::{Arc, Mutex},
 };
+use std::collections::hash_map::Iter;
 
 use crate::client_session::ClientSession;
 use crate::session_store::SessionStore;
@@ -68,7 +69,7 @@ impl Context {
     pub fn authentication_map(&self) -> &HashMap<String, String> {
         &self.authentication_map
     }
-    pub fn session_map(&self) -> &HashMap<String, Arc<Mutex<ClientSession>>> {
-        &self.session_map
+    pub fn session_map(&self) -> Iter<'_, String, Arc<Mutex<ClientSession>>> {
+        self.session_map.iter()
     }
 }

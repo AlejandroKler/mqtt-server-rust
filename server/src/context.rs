@@ -46,8 +46,8 @@ impl Context {
     pub fn get_from_session_map(
         &mut self,
         client_id: &str,
-    ) -> Option<&mut Arc<Mutex<ClientSession>>> {
-        self.session_map.get_mut(client_id)
+    ) -> Option<&Arc<Mutex<ClientSession>>> {
+        self.session_map.get(client_id)
     }
 
     pub fn delete_from_session_map(

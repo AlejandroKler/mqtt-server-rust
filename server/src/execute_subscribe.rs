@@ -1,11 +1,9 @@
-use std::borrow::Borrow;
 use std::sync::{Arc, Mutex};
 use structs::suback::Suback;
 use structs::subscribe::Subscribe;
 use tracing::info;
 
 use crate::client_session::{ClientSession, Subscription};
-use crate::execute_publish::execute_publish;
 use crate::MessageStore;
 
 /// Given a Subscribe and a ClientSession, this will add to the user topics list the topic

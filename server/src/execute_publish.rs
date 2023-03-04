@@ -59,7 +59,7 @@ fn iterate_subscriptions_and_send(
     }
     if original_publish.retain_flag {
         let mut rms = retained_message_store.as_ref().lock().ok().unwrap();
-        rms.save_retained_message(&original_publish);
+        rms.save_retained_message(original_publish);
     }
     let original_topic = original_publish.topic_name.clone();
     for s in &client_session.subscriptions {

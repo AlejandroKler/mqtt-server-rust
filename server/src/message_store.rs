@@ -35,12 +35,11 @@ impl MessageStore {
             .open(&self.path)
             .unwrap();
 
-        if self.get_unacknowledged_messages(topic_name.clone()).len() > 0 {
-            self.replace_messages(topic_name.clone(), publish);
+        if !self.get_unacknowledged_messages(topic_name.clone()).is_empty() {
+            self.replace_messages(topic_name, publish);
             return
         }
-        self.write_message(&mut file, topic_name.clone(), publish);
-        println!("Se guardó el mensaje");
+        self.write_message(&mut file, topic_name, publish);
     }
 
     pub fn mark_as_acknowledged(&mut self, client_id: String, puback: &Puback) {
@@ -118,7 +117,7 @@ impl MessageStore {
             let (key_read, _, publish) = optional_message.unwrap();
 
             if key_read == key {
-                self.write_message(&mut temp_file, key_read, &new_publish);
+                self.write_message(&mut temp_file, key_read, new_publish);
                 continue; // Skip the message we want to delete
             }
             self.write_message(&mut temp_file, key_read, &publish);

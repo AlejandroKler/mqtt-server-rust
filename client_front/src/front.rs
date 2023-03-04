@@ -1,6 +1,6 @@
 extern crate core;
 
-use gtk::{prelude::*, Button, Box, CellRendererText, Label, ListStore, Notebook, Orientation, ScrolledWindow, TreeView, TreeViewColumn, Entry, Adjustment, glib, MessageDialog, MessageType, ButtonsType};
+use gtk::{prelude::*, Button, Box, CellRendererText, Label, ListStore, Notebook, Orientation, ScrolledWindow, TreeView, TreeViewColumn, Entry, Adjustment, glib, MessageDialog, MessageType, ButtonsType, Switch};
 use crate::server_client::ServerSession;
 use crate::menu::{send_connect, send_unsubscribe};
 use crate::menu::send_publish;
@@ -13,14 +13,15 @@ use std::{sync::{Arc, Mutex}};
 use structs::publish::Publish;
 use structs::subscribe::{Subscribe, SubscribeTopic};
 use structs::unsubscribe::{Unsubscribe, UnsubscribeTopic};
+use structs::utils::create_packet_identifier;
 
 pub(crate) fn make_front(server_session: Arc<Mutex<ServerSession>>) {
     // Initialize GTK
     gtk::init().unwrap();
 
     let window = gtk::Window::new(gtk::WindowType::Toplevel);
-    window.set_title("Hola, GTK!");
-    window.set_default_size(350, 70);
+    window.set_title("Cliente MQTT");
+    window.set_default_size(500, 500);
 
     let notebook = Notebook::new();
     window.set_child(Some(&notebook));
@@ -29,12 +30,11 @@ pub(crate) fn make_front(server_session: Arc<Mutex<ServerSession>>) {
 
     publish_page(server_session.clone(), notebook.clone());
 
-    subscription_page(server_session.clone(), notebook.clone());
+    subscription_page(server_session.clone(), notebook);
 
     // Listen for alert messages and display them in the main event loop
     listen_for_alert_messages(server_session.clone(), &window);
 
-    window.add(&notebook);
     window.show_all();
 
     window.connect_destroy(move |_| {
@@ -56,6 +56,12 @@ fn listen_for_alert_messages(server_session: Arc<Mutex<ServerSession>>, window: 
         if let Ok(_message) = server_session.puback_receiver.try_recv() {
             let dialog_guard = dialog.lock().unwrap();
             dialog_guard.show_all();
+
+            // Connect the "response" signal to a callback function
+            dialog_guard.connect_response(|dialog, _| {
+                // Hide the dialog when the "OK" button is clicked
+                dialog.hide();
+            });
         }
         Continue(true)
     });
@@ -150,20 +156,25 @@ fn publish_page(server_session: Arc<Mutex<ServerSession>>, notebook: Notebook) {
     let message_entry = Entry::new();
     let topic_label = Label::new(Some("Tópico:"));
     let topic_entry = Entry::new();
+    let retained_flag_label = Label::new(Some("Mensajes retenidos:"));
+
+    let switch = Switch::new();
 
     let publish_button = Button::with_label("Publicar");
     publish_button.connect_clicked({
         let topic_entry = topic_entry.clone();
         let message_entry = message_entry.clone();
+        let switch = switch.clone();
         move |_| {
             // Lógica de publicación
+            let (msb, lsb) = create_packet_identifier();
             let publish = Publish{
                 dup_flag: false,
                 qos: 1,
-                retain_flag: true,
+                retain_flag: switch.is_active(),
                 topic_name: topic_entry.text().to_string(),
-                packet_identifier_msb: 0,
-                packet_identifier_lsb: 10,
+                packet_identifier_msb: msb,
+                packet_identifier_lsb: lsb,
                 payload: message_entry.text().into_bytes()
             };
 
@@ -181,6 +192,15 @@ fn publish_page(server_session: Arc<Mutex<ServerSession>>, notebook: Notebook) {
     publish_page.pack_start(&message_entry, false, false, 0);
     publish_page.pack_start(&topic_label, false, false, 0);
     publish_page.pack_start(&topic_entry, false, false, 0);
+    publish_page.pack_start(&retained_flag_label, false, false, 0);
+
+    // Create a vertical box
+    let vbox_inner = Box::new(gtk::Orientation::Horizontal, 30);
+    vbox_inner.add(&switch);
+
+    publish_page.pack_start(&vbox_inner, false, false, 0);
+
+    // publish_page.pack_start(&switch, false, false, 0);
     publish_page.pack_start(&publish_button, false, false, 0);
     publish_page.pack_start(&publish_result_label, false, false, 0);
 
@@ -221,7 +241,7 @@ fn subscription_page(server_session: Arc<Mutex<ServerSession>>, notebook: Notebo
             topic_list_store.set(&topic_list_store.append(), values_with_indices);
 
             let subscribe_topics = vec![SubscribeTopic {
-                topic_filter: topic,
+                topic,
                 qos: 0,
             }];
 
@@ -238,14 +258,10 @@ fn subscription_page(server_session: Arc<Mutex<ServerSession>>, notebook: Notebo
         }
     });
 
-    let scrolled_window = ScrolledWindow::new(None::<&Adjustment>, None::<&Adjustment>);
-    scrolled_window.add(&topic_list);
-    scrolled_window.set_policy(gtk::PolicyType::Automatic, gtk::PolicyType::Automatic);
-
     subscription_box.add(&add_topic_label);
     subscription_box.add(&add_topic_entry);
     subscription_box.add(&add_topic_button);
-    subscription_box.add(&scrolled_window);
+    subscription_box.add(&topic_list);
 
     let remove_topic_button = Button::with_label("Remove Topic");
 
@@ -260,11 +276,7 @@ fn subscription_page(server_session: Arc<Mutex<ServerSession>>, notebook: Notebo
     CellLayoutExt::add_attribute(&message_column, &renderer_message, "text", 0);
     message_list.append_column(&message_column);
 
-    let message_scrolled_window = ScrolledWindow::new(None::<&Adjustment>, None::<&Adjustment>);
-    message_scrolled_window.add(&message_list);
-    message_scrolled_window.set_policy(gtk::PolicyType::Automatic, gtk::PolicyType::Automatic);
-
-    subscription_box.add(&message_scrolled_window);
+    subscription_box.add(&message_list);
 
     let clone = server_session.clone();
 
@@ -309,7 +321,7 @@ fn subscription_page(server_session: Arc<Mutex<ServerSession>>, notebook: Notebo
             let values_with_indices: &[(u32, &dyn ToValue)] = &[(0, values[0]), (1, values[1])];
             message_list_store.set(&message_list_store.append(), values_with_indices);
         }
-        glib::Continue(true)
+        Continue(true)
     });
 
     notebook.append_page(&subscription_box, Some(&subscription_label));

@@ -1,8 +1,10 @@
+use std::sync::{Arc, Mutex};
 use structs::suback::Suback;
 use structs::subscribe::{Subscribe, SubscribeTopic};
 use tracing::info;
 
-use crate::client_session::ClientSession;
+use crate::client_session::{ClientSession};
+use crate::MessageStore;
 
 /// Given a Subscribe and a ClientSession, this will add to the user topics list the topic
 /// to which they want to subscribe with its QoS and returning Puback for each topic.
@@ -10,6 +12,7 @@ use crate::client_session::ClientSession;
 pub fn execute_subscribe(
     subscribe: &Subscribe,
     client_session: &mut ClientSession,
+    retained_message_store: Arc<Mutex<MessageStore>>,
 ) -> std::io::Result<()> {
     let mut result = Vec::new();
 
@@ -20,6 +23,8 @@ pub fn execute_subscribe(
                 qos: topic.qos,
             });
             result.push(topic.qos);
+
+            send_retained_messages(client_session, retained_message_store.clone(), topic.topic.clone());
         } else {
             result.push(0x80_u8);
         }
@@ -38,6 +43,16 @@ pub fn execute_subscribe(
     suback.write_to(client_session.stream.write())?;
 
     Ok(())
+}
+
+fn send_retained_messages(client_session: &mut ClientSession, retained_message_store: Arc<Mutex<MessageStore>>, topic: String) {
+    let mut retained_message_store_mutex = retained_message_store.as_ref().lock().ok().unwrap();
+    let messages =
+        &mut retained_message_store_mutex.get_unacknowledged_messages(topic);
+    for m in messages {
+        m.dup_flag = true;
+        m.write_to(&mut client_session.stream.write()).ok();
+    }
 }
 
 fn is_valid_topic(topic: String) -> bool {

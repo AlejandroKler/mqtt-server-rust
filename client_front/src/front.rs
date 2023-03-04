@@ -160,7 +160,7 @@ fn publish_page(server_session: Arc<Mutex<ServerSession>>, notebook: Notebook) {
             let publish = Publish{
                 dup_flag: false,
                 qos: 1,
-                retain_flag: false,
+                retain_flag: true,
                 topic_name: topic_entry.text().to_string(),
                 packet_identifier_msb: 0,
                 packet_identifier_lsb: 10,

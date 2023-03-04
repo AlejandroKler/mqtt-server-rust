@@ -1,5 +1,5 @@
 use structs::suback::Suback;
-use structs::subscribe::Subscribe;
+use structs::subscribe::{Subscribe, SubscribeTopic};
 use tracing::info;
 
 use crate::client_session::ClientSession;
@@ -14,13 +14,11 @@ pub fn execute_subscribe(
     let mut result = Vec::new();
 
     for topic in &subscribe.payload {
-        if is_valid_topic(topic.topic_filter.clone()) {
-            client_session
-                .subscriptions
-                .push(crate::client_session::Subscription {
-                    topic: topic.topic_filter.clone(),
-                    qos: topic.qos,
-                });
+        if is_valid_topic(topic.topic.clone()) {
+            client_session.subscriptions.push(SubscribeTopic {
+                topic: topic.topic.clone(),
+                qos: topic.qos,
+            });
             result.push(topic.qos);
         } else {
             result.push(0x80_u8);
@@ -37,7 +35,7 @@ pub fn execute_subscribe(
         "Sending {:?} to client {}",
         suback, client_session.client_id
     );
-    suback.write_to(&mut client_session.tcp_stream)?;
+    suback.write_to(client_session.stream.write())?;
 
     Ok(())
 }

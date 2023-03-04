@@ -49,7 +49,6 @@ fn iterate_subscriptions_and_send(
     let last_will_topic = client_session.will_topic.as_ref().clone();
     for s in &other_client_session.subscriptions {
         if topic_match(&s.topic, &last_will_topic.clone().unwrap()) {
-            println!("Topic match");
             let new_publish = generate_last_will_publish(client_session);
             if client_session.will_qos > 0 {
                 let mut ms = message_store.as_ref().lock().ok().unwrap();
@@ -60,7 +59,7 @@ fn iterate_subscriptions_and_send(
                     "Sending {:?} to client {}",
                     new_publish, other_client_session.client_id
                 );
-                new_publish.write_to(&mut other_client_session.tcp_stream).ok();
+                new_publish.write_to(&mut other_client_session.stream.write()).ok();
             }
             break; // Only dispatch one message per client.
         }
@@ -93,5 +92,5 @@ fn send_puback(publish: &Publish, client_session: &mut ClientSession) {
         "Sending {:?} to client {}",
         puback, client_session.client_id
     );
-    puback.write_to(&mut client_session.tcp_stream).ok();
+    puback.write_to(&mut client_session.stream.write()).ok();
 }

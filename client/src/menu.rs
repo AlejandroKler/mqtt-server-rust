@@ -92,7 +92,7 @@ fn send_subscribe(server_session: Arc<Mutex<ServerSession>>) -> std::io::Result<
     let qos = u8::from_str(get_string_stdin_line("Ingresá el nivel de QoS: ").trim()).unwrap();
 
     subscribe_topics.push(SubscribeTopic {
-        topic_filter: topic_name,
+        topic: topic_name,
         qos,
     });
     loop {
@@ -103,7 +103,7 @@ fn send_subscribe(server_session: Arc<Mutex<ServerSession>>) -> std::io::Result<
         let qos = u8::from_str(get_string_stdin_line("Ingresá el nivel de QoS: ").trim()).unwrap();
 
         subscribe_topics.push(SubscribeTopic {
-            topic_filter: topic_name,
+            topic: topic_name,
             qos,
         });
     }

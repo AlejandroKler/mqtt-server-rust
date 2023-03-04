@@ -221,7 +221,7 @@ fn subscription_page(server_session: Arc<Mutex<ServerSession>>, notebook: Notebo
             topic_list_store.set(&topic_list_store.append(), values_with_indices);
 
             let subscribe_topics = vec![SubscribeTopic {
-                topic_filter: topic,
+                topic: topic,
                 qos: 0,
             }];
 

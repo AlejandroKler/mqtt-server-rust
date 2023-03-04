@@ -1,5 +1,4 @@
 use crate::client_session::ClientSession;
-use std::io::Write;
 use structs::pingreq::Pingreq;
 use structs::pingresp::Pingresp;
 use tracing::info;
@@ -12,7 +11,8 @@ pub fn execute_pingreq(
 ) -> std::io::Result<()> {
     let byte = (208_u8).to_be_bytes(); // 128
     client_session
-        .tcp_stream
+        .stream
+        .write()
         .write_all(&byte)
         .expect("Error when tried to send message.");
     let pingresp = Pingresp {};
@@ -21,6 +21,6 @@ pub fn execute_pingreq(
         "Sending {:?} to client {}",
         pingresp, client_session.client_id
     );
-    pingresp.write_to(&mut client_session.tcp_stream).ok();
+    pingresp.write_to(client_session.stream.write()).ok();
     Ok(())
 }

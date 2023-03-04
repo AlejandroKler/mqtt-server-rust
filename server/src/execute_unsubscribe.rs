@@ -30,7 +30,7 @@ pub fn execute_unsubscribe(
         "Sending {:?} to client {}",
         unsuback, client_session.client_id
     );
-    unsuback.write_to(&mut client_session.tcp_stream)?;
+    unsuback.write_to(client_session.stream.write())?;
 
     Ok(())
 }

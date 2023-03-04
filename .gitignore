@@ -26,6 +26,7 @@ Cargo.lock
 # Logs
 /client/logs
 /server/logs
+/client_front/logs
 
 # Message store files
 /server/message_store.txt

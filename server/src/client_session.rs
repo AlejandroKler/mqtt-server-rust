@@ -1,10 +1,10 @@
+use crate::context::Context;
+use crate::persisted_session::PersistedSession;
+use crate::stream_wrapper::StreamWrapper;
 use std::slice::Iter;
 use std::sync::{Arc, Mutex};
 use structs::connect::Connect;
-use crate::stream_wrapper::StreamWrapper;
 use structs::subscribe::SubscribeTopic;
-use crate::context::Context;
-use crate::persisted_session::PersistedSession;
 
 /// Contains client's data
 
@@ -85,7 +85,7 @@ impl ClientSession {
         other_client_session: &ClientSession,
         stream: StreamWrapper,
         client_id: String,
-        connect: &Connect
+        connect: &Connect,
     ) -> ClientSession {
         let mut new = ClientSession::create(stream, client_id, connect);
         for subscription in &other_client_session.subscriptions {
@@ -98,7 +98,6 @@ impl ClientSession {
         new
     }
 
-
     pub fn client_id(&self) -> &str {
         &self.client_id
     }
@@ -108,7 +107,11 @@ impl ClientSession {
     pub fn get_subscriptions(&self) -> Iter<'_, SubscribeTopic> {
         self.subscriptions.iter()
     }
-    pub fn add_subscription(&mut self, context: Arc<Mutex<Context>>, subscribe_topic: SubscribeTopic) {
+    pub fn add_subscription(
+        &mut self,
+        context: Arc<Mutex<Context>>,
+        subscribe_topic: SubscribeTopic,
+    ) {
         self.subscriptions.push(subscribe_topic);
         let mut mutex = context.as_ref().lock().ok().unwrap();
         mutex.update_session(self);

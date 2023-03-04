@@ -64,7 +64,7 @@ pub fn read_connect(
     mut stream: StreamWrapper,
 ) -> std::io::Result<Arc<Mutex<ClientSession>>> {
     loop {
-        if there_are_messages_stream(&mut stream) {
+        if there_are_messages_stream(&stream) {
             break;
         }
     }
@@ -135,7 +135,8 @@ fn handle_pingreq(
     let packet = Pingreq::read_from(client_session.stream.read())?;
     info!(
         "Received {:?} from client {}",
-        packet, client_session.client_id()
+        packet,
+        client_session.client_id()
     );
     execute_pingreq(&packet, client_session)
 }
@@ -187,7 +188,8 @@ fn handle_disconnect(
     let packet = Disconnect::read_from(client_session.stream.read())?;
     info!(
         "Received {:?} from client: {:?}",
-        packet, client_session.client_id()
+        packet,
+        client_session.client_id()
     );
     execute_disconnect(context, client_session)
 }

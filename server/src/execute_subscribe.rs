@@ -18,10 +18,13 @@ pub fn execute_subscribe(
 
     for topic in &subscribe.payload {
         if is_valid_topic(topic.topic.clone()) {
-            client_session.add_subscription(context.clone(), SubscribeTopic {
-                topic: topic.topic.clone(),
-                qos: topic.qos,
-            });
+            client_session.add_subscription(
+                context.clone(),
+                SubscribeTopic {
+                    topic: topic.topic.clone(),
+                    qos: topic.qos,
+                },
+            );
             result.push(topic.qos);
         } else {
             result.push(0x80_u8);
@@ -36,7 +39,8 @@ pub fn execute_subscribe(
 
     info!(
         "Sending {:?} to client {}",
-        suback, client_session.client_id()
+        suback,
+        client_session.client_id()
     );
     suback.write_to(client_session.stream.write())?;
 

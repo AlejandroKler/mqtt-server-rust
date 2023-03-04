@@ -25,7 +25,8 @@ pub fn execute_unsubscribe(
 
     info!(
         "Sending {:?} to client {}",
-        unsuback, client_session.client_id()
+        unsuback,
+        client_session.client_id()
     );
     unsuback.write_to(client_session.stream.write())?;
 

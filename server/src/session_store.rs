@@ -1,7 +1,7 @@
+use crate::persisted_session::PersistedSession;
 use std::fs::{rename, File, OpenOptions};
 use std::io::{BufRead, BufReader, Write};
 use std::ops::Add;
-use crate::persisted_session::PersistedSession;
 
 #[derive(Debug)]
 pub struct SessionStore {
@@ -9,12 +9,10 @@ pub struct SessionStore {
 }
 
 pub const DEFAULT_PATH: &str = "session_store.txt";
-const SEPARATOR: &str = ",";
 const LIKE_BREAK: &str = "\n";
 const TEMP_SUFFIX: &str = "temp_";
 
 impl SessionStore {
-
     pub fn new() -> SessionStore {
         SessionStore {
             path: DEFAULT_PATH.to_string(),
@@ -45,7 +43,6 @@ impl SessionStore {
         self.write_session(&mut file, persisted_session);
     }
 
-
     pub fn remove(&mut self, client_id: String) {
         // Use a temporary file to avoid data loss in case of a crash
         let temp_file_name = TEMP_SUFFIX.to_string().add(&self.path);
@@ -66,7 +63,7 @@ impl SessionStore {
                         continue; // Skip the message we want to delete
                     }
                     self.write_session(&mut temp_file, &persisted_session);
-                },
+                }
                 None => break,
             }
         }
@@ -85,10 +82,12 @@ impl SessionStore {
             Ok(persisted_session) => {
                 // Read break line
                 let mut break_line_vec: Vec<u8> = Vec::new();
-                reader.read_until(LIKE_BREAK.as_bytes()[0], &mut break_line_vec).ok();
+                reader
+                    .read_until(LIKE_BREAK.as_bytes()[0], &mut break_line_vec)
+                    .ok();
 
                 Some(persisted_session)
-            },
+            }
             Err(_) => None,
         };
     }
@@ -96,10 +95,10 @@ impl SessionStore {
 
 #[cfg(test)]
 mod tests {
-    use std::fs::remove_file;
-    use structs::subscribe::SubscribeTopic;
     use crate::persisted_session::PersistedSession;
     use crate::session_store::SessionStore;
+    use std::fs::remove_file;
+    use structs::subscribe::SubscribeTopic;
 
     #[test]
     fn all_session_store_functions_work_as_expected() {

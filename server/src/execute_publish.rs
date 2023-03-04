@@ -94,7 +94,8 @@ fn send_puback(publish: &Publish, client_session: &mut ClientSession) {
     };
     info!(
         "Sending {:?} to client {}",
-        puback, client_session.client_id()
+        puback,
+        client_session.client_id()
     );
     puback.write_to(client_session.stream.write()).ok();
 }

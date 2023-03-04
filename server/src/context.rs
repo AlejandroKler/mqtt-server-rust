@@ -12,7 +12,7 @@ use crate::session_store::SessionStore;
 pub struct Context {
     session_map: HashMap<String, Arc<Mutex<ClientSession>>>,
     authentication_map: HashMap<String, String>,
-    session_store: SessionStore
+    session_store: SessionStore,
 }
 
 impl Context {
@@ -21,12 +21,15 @@ impl Context {
         let mut session_store = SessionStore::new();
         for session in session_store.get_all() {
             let client_session = ClientSession::create_from_persisted_session(&session);
-            session_map.insert(client_session.client_id().to_string(), Arc::new(Mutex::new(client_session)));
+            session_map.insert(
+                client_session.client_id().to_string(),
+                Arc::new(Mutex::new(client_session)),
+            );
         }
         Self {
             session_map,
             authentication_map,
-            session_store
+            session_store,
         }
     }
 
@@ -35,7 +38,8 @@ impl Context {
         client_id: String,
         client_session: Arc<Mutex<ClientSession>>,
     ) {
-        self.session_store.save(&client_session.lock().unwrap().to_persisted_session());
+        self.session_store
+            .save(&client_session.lock().unwrap().to_persisted_session());
         self.session_map.insert(client_id, client_session);
     }
 
@@ -55,8 +59,10 @@ impl Context {
     }
 
     pub fn update_session(&mut self, client_session: &ClientSession) {
-        self.session_store.remove(client_session.client_id().to_string());
-        self.session_store.save(&client_session.to_persisted_session());
+        self.session_store
+            .remove(client_session.client_id().to_string());
+        self.session_store
+            .save(&client_session.to_persisted_session());
     }
 
     pub fn authentication_map(&self) -> &HashMap<String, String> {

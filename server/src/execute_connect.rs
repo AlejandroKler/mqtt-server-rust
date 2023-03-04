@@ -45,7 +45,7 @@ pub fn execute_connect(
     };
 
     // Validations
-    if !login(&mutex.authentication_map(), connect) {
+    if !login(mutex.authentication_map(), connect) {
         info!(
             "Client fail authentication using username {:?}",
             connect.username
@@ -71,7 +71,8 @@ pub fn execute_connect(
 
     info!(
         "Sending {:?} to client {}",
-        connack, client_session.client_id()
+        connack,
+        client_session.client_id()
     );
     connack.write_to(client_session.stream.write()).ok();
 
@@ -95,8 +96,8 @@ fn send_unacknowledged_messages(
     client_session: &mut MutexGuard<ClientSession>,
 ) {
     let mut message_store_mutex = message_store.as_ref().lock().ok().unwrap();
-    let messages =
-        &mut message_store_mutex.get_unacknowledged_messages(client_session.client_id().to_string());
+    let messages = &mut message_store_mutex
+        .get_unacknowledged_messages(client_session.client_id().to_string());
     for m in messages {
         m.dup_flag = true; // TODO check if this is correct
         m.write_to(client_session.stream.write()).ok();
@@ -117,7 +118,7 @@ fn manage_session(
     client_id: &str,
     connect_clean_session: bool,
     stream: StreamWrapper,
-    connect: &Connect
+    connect: &Connect,
 ) -> (ClientSession, bool) {
     let option_session = mutex.get_from_session_map(client_id);
 

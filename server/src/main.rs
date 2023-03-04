@@ -12,6 +12,8 @@ mod message_store;
 mod read_message;
 mod stream_wrapper;
 mod wildcard;
+mod persisted_session;
+mod session_store;
 
 use crate::client_session::ClientSession;
 use crate::context::Context;
@@ -47,10 +49,7 @@ fn server_run(address: &str) -> std::io::Result<()> {
     info!("Server running on port {}", address.to_string());
     let listener = TcpListener::bind(address)?;
     let authenticated_map = get_authenticated_map();
-    let context = Arc::new(Mutex::new(Context {
-        session_map: HashMap::new(),
-        authentication_map: authenticated_map,
-    }));
+    let context = Arc::new(Mutex::new(Context::new(authenticated_map)));
     let message_store = Arc::new(Mutex::new(MessageStore {
         path: DEFAULT_PATH.to_string(),
     }));
@@ -84,7 +83,7 @@ pub fn disconnect(client_session: Arc<Mutex<ClientSession>>) {
     let session = lock.as_deref_mut().ok().unwrap();
     session.connected = false;
     session.stream.shutdown().unwrap();
-    info!("Disconnected client {}", session.client_id);
+    info!("Disconnected client {}", session.client_id());
 }
 
 #[cfg(test)]

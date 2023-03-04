@@ -89,7 +89,7 @@ fn read_one_message(
 
     match fixed_header.packet_type {
         SUBSCRIBE_PACKET_TYPE => handle_subscribe(context, &mut client_session, &fixed_header)?,
-        UNSUBSCRIBE_PACKET_TYPE => handle_unsubscribe(&mut client_session, &fixed_header)?,
+        UNSUBSCRIBE_PACKET_TYPE => handle_unsubscribe(context, &mut client_session, &fixed_header)?,
         PING_REQ_PACKET_TYPE => handle_pingreq(&mut client_session, &fixed_header)?,
         PUBLISH_PACKET_TYPE => {
             handle_publish(context, message_store, &mut client_session, &fixed_header)?
@@ -135,28 +135,29 @@ fn handle_pingreq(
     let packet = Pingreq::read_from(client_session.stream.read())?;
     info!(
         "Received {:?} from client {}",
-        packet, client_session.client_id
+        packet, client_session.client_id()
     );
     execute_pingreq(&packet, client_session)
 }
 
 fn handle_subscribe(
-    _context: Arc<Mutex<Context>>,
+    context: Arc<Mutex<Context>>,
     client_session: &mut ClientSession,
     fixed_header: &FixedHeader,
 ) -> std::io::Result<()> {
     let packet = Subscribe::read_from(client_session.stream.read(), fixed_header)?;
     info!("Received {:?}", packet);
-    execute_subscribe(&packet, client_session)
+    execute_subscribe(context, &packet, client_session)
 }
 
 fn handle_unsubscribe(
+    context: Arc<Mutex<Context>>,
     client_session: &mut ClientSession,
     fixed_header: &FixedHeader,
 ) -> std::io::Result<()> {
     let packet = Unsubscribe::read_from(client_session.stream.read(), fixed_header)?;
     info!("Received {:?}", packet);
-    execute_unsubscribe(&packet, client_session)
+    execute_unsubscribe(context, &packet, client_session)
 }
 
 fn handle_publish(
@@ -186,7 +187,7 @@ fn handle_disconnect(
     let packet = Disconnect::read_from(client_session.stream.read())?;
     info!(
         "Received {:?} from client: {:?}",
-        packet, client_session.client_id
+        packet, client_session.client_id()
     );
     execute_disconnect(context, client_session)
 }

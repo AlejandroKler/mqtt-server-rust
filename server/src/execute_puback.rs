@@ -14,7 +14,7 @@ pub fn execute_puback(
         .lock()
         .ok()
         .unwrap()
-        .mark_as_acknowledged(client_session.client_id.clone(), puback);
+        .mark_as_acknowledged(client_session.client_id().to_string(), puback);
 
     Ok(())
 }

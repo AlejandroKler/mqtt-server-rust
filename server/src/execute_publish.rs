@@ -34,8 +34,8 @@ fn send_new_publish_to_subscribers(
     client_session: &mut ClientSession,
 ) {
     let mutex = context.as_ref().lock().ok().unwrap();
-    for (client_id, arc_other_client_session) in &mutex.session_map {
-        if *client_id == client_session.client_id {
+    for (client_id, arc_other_client_session) in mutex.session_map() {
+        if *client_id == client_session.client_id() {
             iterate_subscriptions_and_send(message_store.clone(), client_session, publish);
         } else {
             let mut lock = arc_other_client_session.lock();
@@ -55,12 +55,12 @@ fn iterate_subscriptions_and_send(
         return;
     }
     let original_topic = original_publish.topic_name.clone();
-    for s in &client_session.subscriptions {
+    for s in client_session.get_subscriptions() {
         if topic_match(&s.topic, &original_topic) {
             let new_publish = generate_publish(original_publish);
             if original_publish.qos > 0 {
                 let mut ms = message_store.as_ref().lock().ok().unwrap();
-                ms.save_publish_before_send(client_session.client_id.to_string(), &new_publish);
+                ms.save_publish_before_send(client_session.client_id().to_string(), &new_publish);
             }
             if client_session.connected {
                 new_publish.write_to(client_session.stream.write()).ok();
@@ -94,7 +94,7 @@ fn send_puback(publish: &Publish, client_session: &mut ClientSession) {
     };
     info!(
         "Sending {:?} to client {}",
-        puback, client_session.client_id
+        puback, client_session.client_id()
     );
     puback.write_to(client_session.stream.write()).ok();
 }

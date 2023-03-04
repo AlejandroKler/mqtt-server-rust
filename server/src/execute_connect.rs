@@ -31,14 +31,13 @@ pub fn execute_connect(
     }
 
     let (new_client_session, session_present) =
-        manage_session(&mut mutex, &client_id, clean_session, stream);
+        manage_session(&mut mutex, &client_id, clean_session, stream, connect);
 
     // Update context map
     let arc = Arc::new(Mutex::new(new_client_session));
     mutex.add_to_session_map(client_id.to_string(), arc.clone());
     let arc_client_session = arc.clone();
     let mut client_session = arc_client_session.as_ref().lock().ok().unwrap();
-    update_client_session(&mut client_session, connect);
 
     let mut connack = Connack {
         session_present,
@@ -46,7 +45,7 @@ pub fn execute_connect(
     };
 
     // Validations
-    if !login(&mutex.authentication_map, connect) {
+    if !login(&mutex.authentication_map(), connect) {
         info!(
             "Client fail authentication using username {:?}",
             connect.username
@@ -72,7 +71,7 @@ pub fn execute_connect(
 
     info!(
         "Sending {:?} to client {}",
-        connack, client_session.client_id
+        connack, client_session.client_id()
     );
     connack.write_to(client_session.stream.write()).ok();
 
@@ -85,7 +84,7 @@ pub fn execute_connect(
         send_unacknowledged_messages(message_store, &mut client_session);
     } else {
         let mut message_store_mutex = message_store.as_ref().lock().ok().unwrap();
-        message_store_mutex.remove_messages(client_session.client_id.to_string());
+        message_store_mutex.remove_messages(client_session.client_id().to_string());
     }
 
     Ok(arc)
@@ -97,19 +96,11 @@ fn send_unacknowledged_messages(
 ) {
     let mut message_store_mutex = message_store.as_ref().lock().ok().unwrap();
     let messages =
-        &mut message_store_mutex.get_unacknowledged_messages(client_session.client_id.to_string());
+        &mut message_store_mutex.get_unacknowledged_messages(client_session.client_id().to_string());
     for m in messages {
         m.dup_flag = true; // TODO check if this is correct
         m.write_to(client_session.stream.write()).ok();
     }
-}
-
-fn update_client_session(client_session: &mut MutexGuard<ClientSession>, connect: &Connect) {
-    client_session.keep_alive = connect.keep_alive;
-    client_session.will_retain = connect.will_retain;
-    client_session.will_topic = connect.will_topic.clone();
-    client_session.will_message = connect.will_message.clone();
-    client_session.will_qos = connect.qos;
 }
 
 fn login(authentication_map: &HashMap<String, String>, connect: &Connect) -> bool {
@@ -126,6 +117,7 @@ fn manage_session(
     client_id: &str,
     connect_clean_session: bool,
     stream: StreamWrapper,
+    connect: &Connect
 ) -> (ClientSession, bool) {
     let option_session = mutex.get_from_session_map(client_id);
 
@@ -136,16 +128,16 @@ fn manage_session(
         let old_session = locked_client_session.as_deref().unwrap();
 
         // We should not restore session if clean_session is set to 1
-        if connect_clean_session || old_session.clean_session {
-            new_client_session = ClientSession::create(stream, client_id.to_string());
+        if connect_clean_session || old_session.clean_session() {
+            new_client_session = ClientSession::create(stream, client_id.to_string(), connect);
         } else {
             new_client_session =
-                ClientSession::restore_session(old_session, stream, client_id.to_string());
+                ClientSession::restore_session(old_session, stream, client_id.to_string(), connect);
             session_present = true;
         }
         drop(locked_client_session);
     } else {
-        new_client_session = ClientSession::create(stream, client_id.to_string());
+        new_client_session = ClientSession::create(stream, client_id.to_string(), connect);
     }
     (new_client_session, session_present)
 }

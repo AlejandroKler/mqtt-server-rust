@@ -12,7 +12,7 @@ pub struct Subscribe {
 
 #[derive(Debug, PartialEq)]
 pub struct SubscribeTopic {
-    pub topic_filter: String,
+    pub topic: String,
     pub qos: u8,
 }
 
@@ -78,8 +78,8 @@ impl Subscribe {
 impl SubscribeTopic {
     pub fn write_to(&self, stream: &mut dyn Write) -> std::io::Result<()> {
         let msb = 0_u8.to_be_bytes(); // Length MSB (0)
-        let lsb = (self.topic_filter.as_bytes().len() as u8).to_be_bytes(); // Length LSB (3)
-        let topic = self.topic_filter.as_bytes();
+        let lsb = (self.topic.as_bytes().len() as u8).to_be_bytes(); // Length LSB (3)
+        let topic = self.topic.as_bytes();
         let qos = (self.qos as u8).to_be_bytes();
 
         stream.write_all(&msb)?;
@@ -103,13 +103,13 @@ impl SubscribeTopic {
         let qos = u8::from_be_bytes(buffer);
 
         Ok(SubscribeTopic {
-            topic_filter: topic,
+            topic: topic,
             qos,
         })
     }
 
     pub fn size(&self) -> usize {
-        self.topic_filter.len() + 3
+        self.topic.len() + 3
     }
 }
 
@@ -132,7 +132,7 @@ mod tests {
         };
 
         let subscribe_topic = SubscribeTopic {
-            topic_filter: "asd/asd".to_string(),
+            topic: "asd/asd".to_string(),
             qos: 1,
         };
 

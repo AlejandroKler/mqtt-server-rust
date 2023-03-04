@@ -1,6 +1,5 @@
 use std::{
     error,
-    net::TcpStream,
     sync::{Arc, Mutex},
     time::Duration,
 };
@@ -24,6 +23,7 @@ use crate::execute_disconnect::execute_disconnect;
 use crate::execute_puback::execute_puback;
 use crate::execute_unsubscribe::execute_unsubscribe;
 use crate::message_store::MessageStore;
+use crate::stream_wrapper::StreamWrapper;
 use crate::{
     client_session::ClientSession, context::Context, disconnect, execute_connect::execute_connect,
     execute_pingreq::execute_pingreq, execute_publish::execute_publish,
@@ -63,18 +63,18 @@ pub fn read_messages(
 pub fn read_connect(
     context: Arc<Mutex<Context>>,
     message_store: Arc<Mutex<MessageStore>>,
-    mut tcp_stream: TcpStream,
+    mut stream: StreamWrapper,
 ) -> std::io::Result<Arc<Mutex<ClientSession>>> {
     loop {
-        if there_are_messages_stream(&tcp_stream) {
+        if there_are_messages_stream(&stream) {
             break;
         }
     }
 
-    let fixed_header = FixedHeader::read_from(&mut tcp_stream)?;
+    let fixed_header = FixedHeader::read_from(stream.read())?;
 
     if fixed_header.packet_type == CONNECT_PACKET_TYPE {
-        return handle_connect(context, message_store, tcp_stream, &fixed_header);
+        return handle_connect(context, message_store, stream, &fixed_header);
     }
 
     panic!("to do");
@@ -85,10 +85,10 @@ fn read_one_message(
     message_store: Arc<Mutex<MessageStore>>,
     retained_message_store: Arc<Mutex<MessageStore>>,
     arc_client_session: Arc<Mutex<ClientSession>>,
-) -> std::result::Result<(), Box<dyn error::Error>> {
+) -> Result<(), Box<dyn error::Error>> {
     let mut client_session = arc_client_session.as_ref().lock().ok().unwrap();
 
-    let fixed_header = FixedHeader::read_from(&mut client_session.tcp_stream)?;
+    let fixed_header = FixedHeader::read_from(client_session.stream.read())?;
 
     match fixed_header.packet_type {
         SUBSCRIBE_PACKET_TYPE => handle_subscribe(context, &mut client_session, retained_message_store, &fixed_header)?,
@@ -106,38 +106,36 @@ fn read_one_message(
 
 fn there_are_messages(arc_client_session: Arc<Mutex<ClientSession>>) -> bool {
     let client_session = arc_client_session.as_ref().lock().ok().unwrap();
-    there_are_messages_stream(&client_session.tcp_stream)
+    there_are_messages_stream(&client_session.stream)
 }
 
-fn there_are_messages_stream(tcp_stream: &TcpStream) -> bool {
-    tcp_stream
-        .set_read_timeout(Some(Duration::new(0, 300)))
-        .ok();
+fn there_are_messages_stream(stream: &StreamWrapper) -> bool {
+    stream.set_read_timeout(Some(Duration::new(0, 300))).ok();
     let mut buf = [0u8; 1];
-    let peek = tcp_stream.peek(&mut buf);
+    let peek = stream.peek(&mut buf);
     if peek.is_err() {
         return false;
     }
-    tcp_stream.set_read_timeout(None).ok();
+    stream.set_read_timeout(None).ok();
     peek.unwrap() != 0
 }
 
 fn handle_connect(
     context: Arc<Mutex<Context>>,
     message_store: Arc<Mutex<MessageStore>>,
-    mut tcp_stream: TcpStream,
+    mut stream: StreamWrapper,
     fixed_header: &FixedHeader,
 ) -> std::io::Result<Arc<Mutex<ClientSession>>> {
-    let connect = Connect::read_from(&mut tcp_stream, fixed_header)?;
+    let connect = Connect::read_from(stream.read(), fixed_header)?;
     info!("Received Connect {:?}", connect);
-    execute_connect(context, message_store, &connect, tcp_stream)
+    execute_connect(context, message_store, &connect, stream)
 }
 
 fn handle_pingreq(
     client_session: &mut ClientSession,
     _fixed_header: &FixedHeader,
 ) -> std::io::Result<()> {
-    let packet = Pingreq::read_from(&mut client_session.tcp_stream)?;
+    let packet = Pingreq::read_from(client_session.stream.read())?;
     info!(
         "Received {:?} from client {}",
         packet, client_session.client_id
@@ -151,7 +149,7 @@ fn handle_subscribe(
     retained_message_store: Arc<Mutex<MessageStore>>,
     fixed_header: &FixedHeader,
 ) -> std::io::Result<()> {
-    let packet = Subscribe::read_from(&mut client_session.tcp_stream, fixed_header)?;
+    let packet = Subscribe::read_from(client_session.stream.read(), fixed_header)?;
     info!("Received {:?}", packet);
     execute_subscribe(&packet, client_session, retained_message_store)
 }
@@ -160,7 +158,7 @@ fn handle_unsubscribe(
     client_session: &mut ClientSession,
     fixed_header: &FixedHeader,
 ) -> std::io::Result<()> {
-    let packet = Unsubscribe::read_from(&mut client_session.tcp_stream, fixed_header)?;
+    let packet = Unsubscribe::read_from(client_session.stream.read(), fixed_header)?;
     info!("Received {:?}", packet);
     execute_unsubscribe(&packet, client_session)
 }
@@ -172,7 +170,7 @@ fn handle_publish(
     client_session: &mut ClientSession,
     fixed_header: &FixedHeader,
 ) -> std::io::Result<()> {
-    let packet = Publish::read_from(&mut client_session.tcp_stream, fixed_header)?;
+    let packet = Publish::read_from(client_session.stream.read(), fixed_header)?;
     info!("Received {:?}", packet);
     execute_publish(context, message_store, retained_message_store, &packet, client_session)
 }
@@ -181,7 +179,7 @@ fn handle_puback(
     message_store: Arc<Mutex<MessageStore>>,
     client_session: &mut ClientSession,
 ) -> std::io::Result<()> {
-    let packet = Puback::read_from(&mut client_session.tcp_stream)?;
+    let packet = Puback::read_from(client_session.stream.read())?;
     info!("Received {:?}", packet);
     execute_puback(message_store, &packet, client_session)
 }
@@ -189,8 +187,8 @@ fn handle_puback(
 fn handle_disconnect(
     context: Arc<Mutex<Context>>,
     client_session: &mut ClientSession,
-) -> std::result::Result<(), Box<dyn error::Error>> {
-    let packet = Disconnect::read_from(&mut client_session.tcp_stream)?;
+) -> Result<(), Box<dyn error::Error>> {
+    let packet = Disconnect::read_from(client_session.stream.read())?;
     info!(
         "Received {:?} from client: {:?}",
         packet, client_session.client_id

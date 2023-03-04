@@ -70,7 +70,7 @@ fn iterate_subscriptions_and_send(
                 ms.save_publish_before_send(client_session.client_id.to_string(), &new_publish);
             }
             if client_session.connected {
-                new_publish.write_to(&mut client_session.tcp_stream).ok();
+                new_publish.write_to(client_session.stream.write()).ok();
             }
             break; // Only dispatch one message per client.
         }
@@ -103,5 +103,5 @@ fn send_puback(publish: &Publish, client_session: &mut ClientSession) {
         "Sending {:?} to client {}",
         puback, client_session.client_id
     );
-    puback.write_to(&mut client_session.tcp_stream).ok();
+    puback.write_to(client_session.stream.write()).ok();
 }

@@ -1,9 +1,9 @@
 use std::sync::{Arc, Mutex};
 use structs::suback::Suback;
-use structs::subscribe::Subscribe;
+use structs::subscribe::{Subscribe, SubscribeTopic};
 use tracing::info;
 
-use crate::client_session::{ClientSession, Subscription};
+use crate::client_session::{ClientSession};
 use crate::MessageStore;
 
 /// Given a Subscribe and a ClientSession, this will add to the user topics list the topic
@@ -17,17 +17,14 @@ pub fn execute_subscribe(
     let mut result = Vec::new();
 
     for topic in &subscribe.payload {
-        if is_valid_topic(topic.topic_filter.clone()) {
-            let subscription = Subscription {
-                topic: topic.topic_filter.clone(),
+        if is_valid_topic(topic.topic.clone()) {
+            client_session.subscriptions.push(SubscribeTopic {
+                topic: topic.topic.clone(),
                 qos: topic.qos,
-            };
-            client_session
-                .subscriptions
-                .push(subscription);
+            });
             result.push(topic.qos);
 
-            send_retained_messages(client_session, retained_message_store.clone(), topic.topic_filter.clone());
+            send_retained_messages(client_session, retained_message_store.clone(), topic.topic.clone());
         } else {
             result.push(0x80_u8);
         }
@@ -43,7 +40,7 @@ pub fn execute_subscribe(
         "Sending {:?} to client {}",
         suback, client_session.client_id
     );
-    suback.write_to(&mut client_session.tcp_stream)?;
+    suback.write_to(client_session.stream.write())?;
 
     Ok(())
 }
@@ -54,7 +51,7 @@ fn send_retained_messages(client_session: &mut ClientSession, retained_message_s
         &mut retained_message_store_mutex.get_unacknowledged_messages(topic);
     for m in messages {
         m.dup_flag = true;
-        m.write_to(&mut client_session.tcp_stream).ok();
+        m.write_to(&mut client_session.stream.write()).ok();
     }
 }
 

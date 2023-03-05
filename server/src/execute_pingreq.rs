@@ -19,7 +19,8 @@ pub fn execute_pingreq(
 
     info!(
         "Sending {:?} to client {}",
-        pingresp, client_session.client_id
+        pingresp,
+        client_session.client_id()
     );
     pingresp.write_to(client_session.stream.write()).ok();
     Ok(())

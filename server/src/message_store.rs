@@ -35,9 +35,12 @@ impl MessageStore {
             .open(&self.path)
             .unwrap();
 
-        if !self.get_unacknowledged_messages(topic_name.clone()).is_empty() {
+        if !self
+            .get_unacknowledged_messages(topic_name.clone())
+            .is_empty()
+        {
             self.replace_messages(topic_name, publish);
-            return
+            return;
         }
         self.write_message(&mut file, topic_name, publish);
     }

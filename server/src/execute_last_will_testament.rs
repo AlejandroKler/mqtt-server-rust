@@ -29,8 +29,8 @@ fn send_last_will_testament(
     client_session: &mut ClientSession,
 ) {
     let mutex = context.as_ref().lock().ok().unwrap();
-    for (client_id, arc_other_client_session) in &mutex.session_map {
-        if *client_id == client_session.client_id {
+    for (client_id, arc_other_client_session) in mutex.session_map() {
+        if *client_id == client_session.client_id() {
             continue;
         } else {
             let mut lock = arc_other_client_session.lock();
@@ -46,19 +46,19 @@ fn iterate_subscriptions_and_send(
     other_client_session: &mut ClientSession,
     client_session: &mut ClientSession
 ) {
-    let last_will_topic = client_session.will_topic.as_ref().clone();
-    for s in &other_client_session.subscriptions {
+    let last_will_topic = client_session.will_topic().as_ref().clone();
+    for s in other_client_session.get_subscriptions() {
         if topic_match(&s.topic, &last_will_topic.clone().unwrap()) {
             let publish = build_publish(client_session);
             let new_publish = generate_publish(&publish);
-            if client_session.will_qos > 0 {
+            if client_session.will_qos() > 0 {
                 let mut ms = message_store.as_ref().lock().ok().unwrap();
-                ms.save_publish_before_send(other_client_session.client_id.to_string(), &new_publish);
+                ms.save_publish_before_send(other_client_session.client_id().to_string(), &new_publish);
             }
             if client_session.connected {
                 info!(
                     "Sending {:?} to client {}",
-                    new_publish, other_client_session.client_id
+                    new_publish, other_client_session.client_id()
                 );
                 new_publish.write_to(&mut other_client_session.stream.write()).ok();
             }
@@ -70,11 +70,11 @@ fn iterate_subscriptions_and_send(
 fn build_publish(client_session: &mut ClientSession) -> Publish {
     Publish {
         dup_flag: false, // This is the first time this message is sent.
-        qos: client_session.will_qos,
-        retain_flag: client_session.will_retain,
-        topic_name: client_session.will_topic.as_ref().unwrap().clone(),
-        packet_identifier_msb: msb,
-        packet_identifier_lsb: lsb,
-        payload: client_session.will_message.as_ref().unwrap().clone(),
+        qos: client_session.will_qos(),
+        retain_flag: client_session.will_retain(),
+        topic_name: client_session.will_topic().as_ref().unwrap().clone(),
+        packet_identifier_msb: 0,
+        packet_identifier_lsb: 0,
+        payload: client_session.will_message().as_ref().unwrap().clone(),
     }
 }

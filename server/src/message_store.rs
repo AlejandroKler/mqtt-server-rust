@@ -11,6 +11,7 @@ pub struct MessageStore {
 }
 
 pub const DEFAULT_PATH: &str = "message_store.txt";
+pub const DEFAULT_RETAINED_PATH: &str = "retained_message_store.txt";
 const SEPARATOR: &str = ",";
 const LIKE_BREAK: &str = "\n";
 const TEMP_SUFFIX: &str = "temp_";
@@ -24,6 +25,24 @@ impl MessageStore {
             .unwrap();
 
         self.write_message(&mut file, client_id, publish);
+    }
+
+    pub fn save_retained_message(&mut self, publish: &Publish) {
+        let topic_name = publish.topic_name.clone();
+        let mut file = OpenOptions::new()
+            .append(true)
+            .create(true)
+            .open(&self.path)
+            .unwrap();
+
+        if !self
+            .get_unacknowledged_messages(topic_name.clone())
+            .is_empty()
+        {
+            self.replace_messages(topic_name, publish);
+            return;
+        }
+        self.write_message(&mut file, topic_name, publish);
     }
 
     pub fn mark_as_acknowledged(&mut self, client_id: String, puback: &Puback) {
@@ -80,7 +99,38 @@ impl MessageStore {
         list
     }
 
-    pub fn remove_messages(&mut self, client_id: String) {
+    pub fn replace_messages(&mut self, key: String, new_publish: &Publish) {
+        // Use a temporary file to avoid data loss in case of a crash
+        let temp_file_name = TEMP_SUFFIX.to_string().add(&self.path);
+        let mut temp_file = OpenOptions::new()
+            .write(true)
+            .create(true)
+            .open(&temp_file_name)
+            .unwrap();
+
+        let file = OpenOptions::new().read(true).open(&self.path).unwrap();
+
+        let mut reader = BufReader::new(file);
+        loop {
+            let optional_message = self.read_message(&mut reader);
+            if optional_message.is_none() {
+                break;
+            }
+
+            let (key_read, _, publish) = optional_message.unwrap();
+
+            if key_read == key {
+                self.write_message(&mut temp_file, key_read, new_publish);
+                continue; // Skip the message we want to delete
+            }
+            self.write_message(&mut temp_file, key_read, &publish);
+        }
+
+        // Replace the original file with the temporary file
+        rename(&temp_file_name, &self.path).ok();
+    }
+
+    pub fn remove_messages(&mut self, key: String) {
         // Use a temporary file to avoid data loss in case of a crash
         let temp_file_name = TEMP_SUFFIX.to_string().add(&self.path);
         let mut temp_file = OpenOptions::new()
@@ -100,7 +150,7 @@ impl MessageStore {
 
             let (client_id_read, _, publish) = optional_message.unwrap();
 
-            if client_id_read == client_id {
+            if client_id_read == key {
                 continue; // Skip the message we want to delete
             }
             self.write_message(&mut temp_file, client_id_read, &publish);
@@ -110,8 +160,8 @@ impl MessageStore {
         rename(&temp_file_name, &self.path).ok();
     }
 
-    fn write_message(&mut self, file: &mut File, client_id: String, publish: &Publish) {
-        file.write(client_id.as_bytes()).ok();
+    fn write_message(&mut self, file: &mut File, key: String, publish: &Publish) {
+        file.write(key.as_bytes()).ok();
         file.write(SEPARATOR.as_ref()).ok();
 
         file.write(&[publish.packet_identifier_msb, publish.packet_identifier_lsb])

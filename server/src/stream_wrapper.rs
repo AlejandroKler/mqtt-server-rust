@@ -9,16 +9,23 @@ pub struct StreamWrapper {
 }
 
 impl StreamWrapper {
-    pub fn new(tcp_stream: TcpStream) -> StreamWrapper {
-        StreamWrapper {
+    pub fn new(tcp_stream: TcpStream) -> Self {
+        Self {
             tcp_stream: Some(tcp_stream),
             cursor: None,
         }
     }
 
+    pub fn empty() -> Self {
+        Self {
+            tcp_stream: None,
+            cursor: None,
+        }
+    }
+
     /// Only for tests
-    pub fn new_with_cursor(cursor: Cursor<Vec<u8>>) -> StreamWrapper {
-        StreamWrapper {
+    pub fn new_with_cursor(cursor: Cursor<Vec<u8>>) -> Self {
+        Self {
             tcp_stream: None,
             cursor: Some(cursor),
         }

@@ -38,14 +38,16 @@ pub fn read_messages(
     context: Arc<Mutex<Context>>,
     message_store: Arc<Mutex<MessageStore>>,
     client_session: Arc<Mutex<ClientSession>>,
-) -> std::io::Result<()> {
+    retained_message_store: Arc<Mutex<MessageStore>>,
+) -> Result<(), Box<dyn error::Error>> {
     loop {
-        match there_are_messages(client_session.clone(), context.clone(), message_store.clone()) {
+        match there_are_messages(client_session.clone(), context.clone(), message_store.clone(), retained_message_store.clone()) {
             Ok(value) =>
                 if value {
                     match read_one_message(
                         context.clone(),
                         message_store.clone(),
+                        retained_message_store.clone(),
                         client_session.clone(),
                     ) {
                         Ok(_) => continue,
@@ -92,6 +94,7 @@ pub fn read_connect(
 fn read_one_message(
     context: Arc<Mutex<Context>>,
     message_store: Arc<Mutex<MessageStore>>,
+    retained_message_store: Arc<Mutex<MessageStore>>,
     arc_client_session: Arc<Mutex<ClientSession>>,
 ) -> Result<(), Box<dyn error::Error>> {
     let mut client_session = arc_client_session.as_ref().lock().ok().unwrap();
@@ -99,20 +102,29 @@ fn read_one_message(
     let fixed_header = FixedHeader::read_from(client_session.stream.read())?;
 
     match fixed_header.packet_type {
-        SUBSCRIBE_PACKET_TYPE => handle_subscribe(context, &mut client_session, &fixed_header)?,
-        UNSUBSCRIBE_PACKET_TYPE => handle_unsubscribe(&mut client_session, &fixed_header)?,
+        SUBSCRIBE_PACKET_TYPE => handle_subscribe(
+            context,
+            &mut client_session,
+            retained_message_store,
+            &fixed_header,
+        )?,
+        UNSUBSCRIBE_PACKET_TYPE => handle_unsubscribe(context, &mut client_session, &fixed_header)?,
         PING_REQ_PACKET_TYPE => handle_pingreq(&mut client_session, &fixed_header)?,
-        PUBLISH_PACKET_TYPE => {
-            handle_publish(context, message_store, &mut client_session, &fixed_header)?
-        }
-        DISCONNECT_PACKET_TYPE => handle_disconnect(context, &mut client_session)?,
+        PUBLISH_PACKET_TYPE => handle_publish(
+            context,
+            message_store,
+            retained_message_store,
+            &mut client_session,
+            &fixed_header,
+        )?,
+        DISCONNECT_PACKET_TYPE => handle_disconnect(message_store, &mut client_session)?,
         PUB_ACK_PACKET_TYPE => handle_puback(message_store, &mut client_session)?,
         _ => {}
     }
     Ok(())
 }
 
-fn there_are_messages(arc_client_session: Arc<Mutex<ClientSession>>, arc: Arc<Mutex<Context>>, message_store: Arc<Mutex<MessageStore>>) -> Result<bool, Box<MyError>> {
+fn there_are_messages(arc_client_session: Arc<Mutex<ClientSession>>, arc: Arc<Mutex<Context>>, message_store: Arc<Mutex<MessageStore>>, retained_message_store: Arc<Mutex<MessageStore>>) -> Result<bool, Box<MyError>> {
     let mut client_session = arc_client_session.as_ref().lock().ok().unwrap();
     let result = there_are_messages_stream(&client_session.stream);
     return match result {
@@ -168,39 +180,49 @@ fn handle_pingreq(
     let packet = Pingreq::read_from(client_session.stream.read())?;
     info!(
         "Received {:?} from client {}",
-        packet, client_session.client_id
+        packet,
+        client_session.client_id()
     );
     execute_pingreq(&packet, client_session)
 }
 
 fn handle_subscribe(
-    _context: Arc<Mutex<Context>>,
+    context: Arc<Mutex<Context>>,
     client_session: &mut ClientSession,
+    retained_message_store: Arc<Mutex<MessageStore>>,
     fixed_header: &FixedHeader,
 ) -> std::io::Result<()> {
     let packet = Subscribe::read_from(client_session.stream.read(), fixed_header)?;
     info!("Received {:?}", packet);
-    execute_subscribe(&packet, client_session)
+    execute_subscribe(context, &packet, client_session, retained_message_store)
 }
 
 fn handle_unsubscribe(
+    context: Arc<Mutex<Context>>,
     client_session: &mut ClientSession,
     fixed_header: &FixedHeader,
 ) -> std::io::Result<()> {
     let packet = Unsubscribe::read_from(client_session.stream.read(), fixed_header)?;
     info!("Received {:?}", packet);
-    execute_unsubscribe(&packet, client_session)
+    execute_unsubscribe(context, &packet, client_session)
 }
 
 fn handle_publish(
     context: Arc<Mutex<Context>>,
     message_store: Arc<Mutex<MessageStore>>,
+    retained_message_store: Arc<Mutex<MessageStore>>,
     client_session: &mut ClientSession,
     fixed_header: &FixedHeader,
 ) -> std::io::Result<()> {
     let packet = Publish::read_from(client_session.stream.read(), fixed_header)?;
     info!("Received {:?}", packet);
-    execute_publish(context, message_store, &packet, client_session)
+    execute_publish(
+        context,
+        message_store,
+        retained_message_store,
+        &packet,
+        client_session,
+    )
 }
 
 fn handle_puback(
@@ -213,13 +235,14 @@ fn handle_puback(
 }
 
 fn handle_disconnect(
-    context: Arc<Mutex<Context>>,
+    message_store: Arc<Mutex<MessageStore>>,
     client_session: &mut ClientSession,
 ) -> Result<(), Box<dyn error::Error>> {
     let packet = Disconnect::read_from(client_session.stream.read())?;
     info!(
         "Received {:?} from client: {:?}",
-        packet, client_session.client_id
+        packet,
+        client_session.client_id()
     );
-    execute_disconnect(context, client_session)
+    execute_disconnect(message_store, client_session)
 }

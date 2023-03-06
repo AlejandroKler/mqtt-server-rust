@@ -10,16 +10,18 @@ mod execute_subscribe;
 mod execute_unsubscribe;
 mod execute_last_will_testament;
 mod message_store;
+mod persisted_session;
 mod read_message;
+mod session_store;
 mod stream_wrapper;
 mod wildcard;
 
 use crate::client_session::ClientSession;
 use crate::context::Context;
-use crate::message_store::{MessageStore, DEFAULT_PATH};
+use crate::errors::ShouldDeleteSession;
+use crate::message_store::{MessageStore, DEFAULT_PATH, DEFAULT_RETAINED_PATH};
 use crate::read_message::{read_connect, read_messages};
 use crate::stream_wrapper::StreamWrapper;
-use std::collections::HashMap;
 use std::net::TcpListener;
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -48,12 +50,12 @@ fn server_run(address: &str) -> std::io::Result<()> {
     info!("Server running on port {}", address.to_string());
     let listener = TcpListener::bind(address)?;
     let authenticated_map = get_authenticated_map();
-    let context = Arc::new(Mutex::new(Context {
-        session_map: HashMap::new(),
-        authentication_map: authenticated_map,
-    }));
+    let context = Arc::new(Mutex::new(Context::new(authenticated_map)));
     let message_store = Arc::new(Mutex::new(MessageStore {
         path: DEFAULT_PATH.to_string(),
+    }));
+    let retained_message_store = Arc::new(Mutex::new(MessageStore {
+        path: DEFAULT_RETAINED_PATH.to_string(),
     }));
 
     for stream in listener.incoming() {
@@ -61,14 +63,25 @@ fn server_run(address: &str) -> std::io::Result<()> {
             Ok(tcp_stream) => {
                 let context_clone = context.clone();
                 let message_store_clone = message_store.clone();
+                let retained_message_store_clone = retained_message_store.clone();
                 thread::spawn(move || {
                     if let Ok(client_session) = read_connect(
                         context_clone.clone(),
                         message_store_clone.clone(),
                         StreamWrapper::new(tcp_stream),
                     ) {
-                        read_messages(context_clone.clone(), message_store_clone, client_session)
-                            .ok();
+                        if let Err(err) = read_messages(
+                            context_clone.clone(),
+                            message_store_clone,
+                            client_session.clone(),
+                            retained_message_store_clone,
+                        ) {
+                            if err.is::<ShouldDeleteSession>() {
+                                let mut context_mtx = context_clone.as_ref().lock().ok().unwrap();
+                                let cs = client_session.as_ref().lock().unwrap();
+                                context_mtx.delete_from_session_map(cs.client_id());
+                            }
+                        }
                     } else {
                         error!("Connect failed");
                     }
@@ -85,13 +98,5 @@ pub fn disconnect(client_session: Arc<Mutex<ClientSession>>) {
     let session = lock.as_deref_mut().ok().unwrap();
     session.connected = false;
     session.stream.shutdown().unwrap();
-    info!("Disconnected client {}", session.client_id);
-}
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn test_sample_server() {
-        assert_eq!(1, 1)
-    }
+    info!("Disconnected client {}", session.client_id());
 }

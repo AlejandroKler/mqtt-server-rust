@@ -31,3 +31,4 @@ Cargo.lock
 # Message store files
 /server/message_store.txt
 /server/test_message_store.txt
+/server/retained_message_store.txt

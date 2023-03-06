@@ -1,6 +1,6 @@
 use crate::client_session::ClientSession;
-use crate::context::Context;
-use crate::errors::ShouldDisconnect;
+use crate::errors::ShouldDeleteSession;
+use crate::message_store::MessageStore;
 use std::error;
 use std::sync::{Arc, Mutex};
 
@@ -8,9 +8,11 @@ use std::sync::{Arc, Mutex};
 /// and leave the clients state in disconnected
 
 pub fn execute_disconnect(
-    _context: Arc<Mutex<Context>>,
-    _client_session: &mut ClientSession,
-) -> std::result::Result<(), Box<dyn error::Error>> {
-    // TODO should remove messages from message store?
-    Err(Box::new(ShouldDisconnect {}))
+    message_store: Arc<Mutex<MessageStore>>,
+    client_session: &mut ClientSession,
+) -> Result<(), Box<dyn error::Error>> {
+    let mut mutex = message_store.as_ref().lock().unwrap();
+    mutex.remove_messages(client_session.client_id().to_string());
+
+    Err(Box::new(ShouldDeleteSession {}))
 }

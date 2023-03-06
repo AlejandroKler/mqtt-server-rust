@@ -40,29 +40,23 @@ pub fn read_messages(
     client_session: Arc<Mutex<ClientSession>>,
     retained_message_store: Arc<Mutex<MessageStore>>,
 ) -> Result<(), Box<dyn error::Error>> {
-    loop {
-        match there_are_messages(client_session.clone(), context.clone(), message_store.clone(), retained_message_store.clone()) {
-            Ok(value) =>
-                if value {
-                    match read_one_message(
-                        context.clone(),
-                        message_store.clone(),
-                        retained_message_store.clone(),
-                        client_session.clone(),
-                    ) {
-                        Ok(_) => continue,
-                        Err(_) => {
-                            // TODO chequear si el error es de ShouldDisconnect
-                            disconnect(client_session);
-                            break;
-                        }
+    while let Ok(value) = there_are_messages(client_session.clone(), context.clone(), message_store.clone(), retained_message_store.clone()) {
+            if value {
+                match read_one_message(
+                    context.clone(),
+                    message_store.clone(),
+                    retained_message_store.clone(),
+                    client_session.clone(),
+                ) {
+                    Ok(_) => continue,
+                    Err(_) => {
+                        // TODO chequear si el error es de ShouldDisconnect
+                        disconnect(client_session);
+                        break;
                     }
                 }
-            Err(_) => {
-                break;
             }
         }
-    }
     Ok(())
 }
 
@@ -124,12 +118,12 @@ fn read_one_message(
     Ok(())
 }
 
-fn there_are_messages(arc_client_session: Arc<Mutex<ClientSession>>, arc: Arc<Mutex<Context>>, message_store: Arc<Mutex<MessageStore>>, retained_message_store: Arc<Mutex<MessageStore>>) -> Result<bool, Box<MyError>> {
+fn there_are_messages(arc_client_session: Arc<Mutex<ClientSession>>, arc: Arc<Mutex<Context>>, message_store: Arc<Mutex<MessageStore>>, _retained_message_store: Arc<Mutex<MessageStore>>) -> Result<bool, Box<MyError>> {
     let mut client_session = arc_client_session.as_ref().lock().ok().unwrap();
     let result = there_are_messages_stream(&client_session.stream);
-    return match result {
+    match result {
         Ok(value) => {
-            return Ok(value)
+            Ok(value)
         }
         Err(error) => {
             // Handle the error case

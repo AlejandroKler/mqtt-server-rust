@@ -22,6 +22,7 @@ use tracing::info;
 use crate::execute_disconnect::execute_disconnect;
 use crate::execute_puback::execute_puback;
 use crate::execute_unsubscribe::execute_unsubscribe;
+use crate::execute_last_will_testament::execute_last_will_publish;
 use crate::message_store::MessageStore;
 use crate::stream_wrapper::StreamWrapper;
 use crate::{
@@ -29,6 +30,7 @@ use crate::{
     execute_pingreq::execute_pingreq, execute_publish::execute_publish,
     execute_subscribe::execute_subscribe,
 };
+use crate::errors::MyError;
 
 /// Read, if it exists, a message from the customer
 
@@ -39,21 +41,29 @@ pub fn read_messages(
     retained_message_store: Arc<Mutex<MessageStore>>,
 ) -> Result<(), Box<dyn error::Error>> {
     loop {
-        if there_are_messages(client_session.clone()) {
-            match read_one_message(
-                context.clone(),
-                message_store.clone(),
-                retained_message_store.clone(),
-                client_session.clone(),
-            ) {
-                Ok(_) => continue,
-                Err(error) => {
-                    disconnect(client_session);
-                    return Err(error);
+        match there_are_messages(client_session.clone(), context.clone(), message_store.clone(), retained_message_store.clone()) {
+            Ok(value) =>
+                if value {
+                    match read_one_message(
+                        context.clone(),
+                        message_store.clone(),
+                        retained_message_store.clone(),
+                        client_session.clone(),
+                    ) {
+                        Ok(_) => continue,
+                        Err(_) => {
+                            // TODO chequear si el error es de ShouldDisconnect
+                            disconnect(client_session);
+                            break;
+                        }
+                    }
                 }
+            Err(_) => {
+                break;
             }
         }
     }
+    Ok(())
 }
 
 /// Read, if it exists, a Connect message.
@@ -64,8 +74,11 @@ pub fn read_connect(
     mut stream: StreamWrapper,
 ) -> std::io::Result<Arc<Mutex<ClientSession>>> {
     loop {
-        if there_are_messages_stream(&stream) {
-            break;
+        match there_are_messages_stream(&stream) {
+            Ok(value) => if value { break; }
+            Err(_) => {
+                continue;
+            }
         }
     }
 
@@ -111,20 +124,42 @@ fn read_one_message(
     Ok(())
 }
 
-fn there_are_messages(arc_client_session: Arc<Mutex<ClientSession>>) -> bool {
-    let client_session = arc_client_session.as_ref().lock().ok().unwrap();
-    there_are_messages_stream(&client_session.stream)
+fn there_are_messages(arc_client_session: Arc<Mutex<ClientSession>>, arc: Arc<Mutex<Context>>, message_store: Arc<Mutex<MessageStore>>, retained_message_store: Arc<Mutex<MessageStore>>) -> Result<bool, Box<MyError>> {
+    let mut client_session = arc_client_session.as_ref().lock().ok().unwrap();
+    let result = there_are_messages_stream(&client_session.stream);
+    return match result {
+        Ok(value) => {
+            return Ok(value)
+        }
+        Err(error) => {
+            // Handle the error case
+            handle_last_will_and_testament(arc, &mut client_session, message_store).expect("TODO: panic message");
+            Err(error)
+        }
+    }
 }
 
-fn there_are_messages_stream(stream: &StreamWrapper) -> bool {
-    stream.set_read_timeout(Some(Duration::new(0, 300))).ok();
+fn there_are_messages_stream(stream: &StreamWrapper) -> Result<bool, Box<MyError>> {
+    stream
+        .set_read_timeout(Some(Duration::new(0, 300)))
+        .ok();
     let mut buf = [0u8; 1];
     let peek = stream.peek(&mut buf);
     if peek.is_err() {
-        return false;
+        return Ok(false)
     }
     stream.set_read_timeout(None).ok();
-    peek.unwrap() != 0
+    if peek.unwrap() > 0 {
+        return Ok(true)
+    }
+    // Connection was closed
+    Err(Box::new(MyError::new("Connection closed")))
+}
+
+fn handle_last_will_and_testament(context: Arc<Mutex<Context>>,
+                                  client_session: &mut ClientSession,
+                                  message_store: Arc<Mutex<MessageStore>>) -> std::io::Result<()> {
+    execute_last_will_publish(context, message_store, client_session)
 }
 
 fn handle_connect(

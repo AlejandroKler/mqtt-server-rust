@@ -93,7 +93,7 @@ fn iterate_subscriptions_and_send(
     }
 }
 
-fn generate_publish(original_publish: &Publish) -> Publish {
+pub fn generate_publish(original_publish: &Publish) -> Publish {
     let mut msb = 0;
     let mut lsb = 0;
     if original_publish.qos > 0 {
@@ -110,7 +110,7 @@ fn generate_publish(original_publish: &Publish) -> Publish {
     }
 }
 
-fn send_puback(publish: &Publish, client_session: &mut ClientSession) {
+pub fn send_puback(publish: &Publish, client_session: &mut ClientSession) {
     let puback = Puback {
         packet_identifier_msb: publish.packet_identifier_msb,
         packet_identifier_lsb: publish.packet_identifier_lsb,

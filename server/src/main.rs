@@ -8,6 +8,7 @@ mod execute_puback;
 mod execute_publish;
 mod execute_subscribe;
 mod execute_unsubscribe;
+mod execute_last_will_testament;
 mod message_store;
 mod persisted_session;
 mod read_message;

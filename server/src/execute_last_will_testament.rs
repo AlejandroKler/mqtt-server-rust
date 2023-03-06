@@ -3,10 +3,10 @@ use tracing::info;
 
 use structs::publish::Publish;
 
+use crate::execute_publish::generate_publish;
 use crate::message_store::MessageStore;
 use crate::wildcard::topic_match;
 use crate::{client_session::ClientSession, context::Context};
-use crate::execute_publish::generate_publish;
 
 /// Given a context, a Publish and a ClientSession, all the users topics are iterated
 /// to see if they coincide with the Publish topic, if it matches, the message is sent.
@@ -34,7 +34,11 @@ fn send_last_will_testament(
         } else {
             let mut lock = arc_other_client_session.lock();
             let other_client_session = lock.as_deref_mut().unwrap();
-            iterate_subscriptions_and_send(message_store.clone(), other_client_session, client_session);
+            iterate_subscriptions_and_send(
+                message_store.clone(),
+                other_client_session,
+                client_session,
+            );
         }
     }
     drop(mutex);
@@ -43,7 +47,7 @@ fn send_last_will_testament(
 fn iterate_subscriptions_and_send(
     message_store: Arc<Mutex<MessageStore>>,
     other_client_session: &mut ClientSession,
-    client_session: &mut ClientSession
+    client_session: &mut ClientSession,
 ) {
     let last_will_topic = client_session.will_topic().as_ref();
     for s in other_client_session.get_subscriptions() {
@@ -52,14 +56,20 @@ fn iterate_subscriptions_and_send(
             let new_publish = generate_publish(&publish);
             if client_session.will_qos() > 0 {
                 let mut ms = message_store.as_ref().lock().ok().unwrap();
-                ms.save_publish_before_send(other_client_session.client_id().to_string(), &new_publish);
+                ms.save_publish_before_send(
+                    other_client_session.client_id().to_string(),
+                    &new_publish,
+                );
             }
             if client_session.connected {
                 info!(
                     "Sending {:?} to client {}",
-                    new_publish, other_client_session.client_id()
+                    new_publish,
+                    other_client_session.client_id()
                 );
-                new_publish.write_to(&mut other_client_session.stream.write()).ok();
+                new_publish
+                    .write_to(&mut other_client_session.stream.write())
+                    .ok();
             }
             break; // Only dispatch one message per client.
         }

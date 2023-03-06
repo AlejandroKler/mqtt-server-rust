@@ -44,7 +44,7 @@ impl Context {
         self.session_map.insert(client_id, client_session);
     }
 
-    pub fn get_from_session_map(&mut self, client_id: &str) -> Option<&Arc<Mutex<ClientSession>>> {
+    pub fn get_from_session_map(&self, client_id: &str) -> Option<&Arc<Mutex<ClientSession>>> {
         self.session_map.get(client_id)
     }
 

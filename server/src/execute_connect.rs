@@ -127,7 +127,6 @@ fn manage_session(
     if let Some(arc_old_session) = option_session {
         let locked_client_session = arc_old_session.lock();
         let old_session = locked_client_session.as_deref().unwrap();
-
         // We should not restore session if clean_session is set to 1
         if connect_clean_session || old_session.clean_session() {
             new_client_session = ClientSession::create(stream, client_id.to_string(), connect);
@@ -140,6 +139,7 @@ fn manage_session(
     } else {
         new_client_session = ClientSession::create(stream, client_id.to_string(), connect);
     }
+    mutex.delete_from_session_map(client_id); // delete old_session if exists
     (new_client_session, session_present)
 }
 

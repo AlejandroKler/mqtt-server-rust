@@ -2,7 +2,6 @@ use std::sync::{Arc, Mutex};
 use tracing::info;
 
 use structs::publish::Publish;
-use structs::utils::create_packet_identifier;
 
 use crate::message_store::MessageStore;
 use crate::wildcard::topic_match;
@@ -46,7 +45,7 @@ fn iterate_subscriptions_and_send(
     other_client_session: &mut ClientSession,
     client_session: &mut ClientSession
 ) {
-    let last_will_topic = client_session.will_topic().as_ref().clone();
+    let last_will_topic = client_session.will_topic().clone();
     for s in other_client_session.get_subscriptions() {
         if topic_match(&s.topic, &last_will_topic.clone().unwrap()) {
             let publish = build_publish(client_session);

@@ -45,9 +45,9 @@ fn iterate_subscriptions_and_send(
     other_client_session: &mut ClientSession,
     client_session: &mut ClientSession
 ) {
-    let last_will_topic = client_session.will_topic().clone();
+    let last_will_topic = client_session.will_topic().as_ref();
     for s in other_client_session.get_subscriptions() {
-        if topic_match(&s.topic, &last_will_topic.clone().unwrap()) {
+        if topic_match(&s.topic, last_will_topic.unwrap()) {
             let publish = build_publish(client_session);
             let new_publish = generate_publish(&publish);
             if client_session.will_qos() > 0 {

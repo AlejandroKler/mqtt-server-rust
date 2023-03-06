@@ -81,6 +81,7 @@ pub fn execute_connect(
         return Err(Error::new(ErrorKind::Other, "Error connecting"));
     }
 
+    println!("Clean session {:?}", clean_session.clone());
     if !clean_session {
         send_unacknowledged_messages(message_store, &mut client_session);
     } else {
@@ -98,6 +99,7 @@ fn send_unacknowledged_messages(
     let mut message_store_mutex = message_store.as_ref().lock().ok().unwrap();
     let messages = &mut message_store_mutex
         .get_unacknowledged_messages(client_session.client_id().to_string());
+    println!("{:?}", messages);
     for m in messages {
         m.dup_flag = true; // TODO check if this is correct
         m.write_to(client_session.stream.write()).ok();

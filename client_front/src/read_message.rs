@@ -25,7 +25,7 @@ pub fn read_messages(server_session: Arc<Mutex<ServerSession>>) -> std::io::Resu
         if there_are_messages(server_session.clone())
             && read_one_message(server_session.clone()).is_err()
         {
-            println!("Fin lectura de stream");
+            info!("Fin lectura de stream");
             break;
         }
     }
@@ -44,7 +44,6 @@ pub fn read_one_message(arc_server_session: Arc<Mutex<ServerSession>>) -> std::i
         SUB_ACK_PACKET_TYPE => handle_suback(&mut server_session, &fixed_header),
         UNSUB_ACK_PACKET_TYPE => handle_unsuback(&mut server_session),
         _ => {
-            println!("No encontre el mensaje");
             info!("No encontre el mensaje");
         }
     }
@@ -71,27 +70,27 @@ fn there_are_messages_stream(tcp_stream: &TcpStream) -> bool {
 
 fn handle_connack(server_session: &mut ServerSession, _fixed_header: &FixedHeader) {
     let packet = Connack::read_from(&mut server_session.tcp_stream).unwrap();
-    println!("Recibió {:?}", packet);
+    info!("Recibió {:?}", packet);
 }
 
 fn handle_publish(server_session: &mut ServerSession, fixed_header: &FixedHeader) {
     let packet = Publish::read_from(&mut server_session.tcp_stream, fixed_header).unwrap();
-    println!("Recibió {:?}", packet);
+    info!("Recibió {:?}", packet);
     server_session.publish_sender.send(packet).expect("Error sending publish by channel");
 }
 
 fn handle_puback(server_session: &mut ServerSession) {
     let packet = Puback::read_from(&mut server_session.tcp_stream).unwrap();
-    println!("Recibió {:?}", packet);
+    info!("Recibió {:?}", packet);
     server_session.puback_sender.send(packet).expect("Error sending puback by channel");
 }
 
 fn handle_suback(server_session: &mut ServerSession, fixed_header: &FixedHeader) {
     let packet = Suback::read_from(&mut server_session.tcp_stream, fixed_header).unwrap();
-    println!("Recibió {:?}", packet);
+    info!("Recibió {:?}", packet);
 }
 
 fn handle_unsuback(server_session: &mut ServerSession) {
     let packet = Unsuback::read_from(&mut server_session.tcp_stream).unwrap();
-    println!("Recibió {:?}", packet);
+    info!("Recibió {:?}", packet);
 }

@@ -10,7 +10,9 @@ use structs::connect::Connect;
 use gtk::traits::TreeViewColumnExt;
 
 use std::{sync::{Arc, Mutex}};
+use std::borrow::Borrow;
 use structs::publish::Publish;
+use structs::puback::Puback;
 use structs::subscribe::{Subscribe, SubscribeTopic};
 use structs::unsubscribe::{Unsubscribe, UnsubscribeTopic};
 use structs::utils::create_packet_identifier;
@@ -350,6 +352,15 @@ fn subscription_page(server_session: Arc<Mutex<ServerSession>>, notebook: Notebo
             let values = &[&String::from_utf8(message.payload.clone()).unwrap(), &message.topic_name];
             let values_with_indices: &[(u32, &dyn ToValue)] = &[(0, values[0]), (1, values[1])];
             message_list_store.set(&message_list_store.append(), values_with_indices);
+
+            let puback = Puback {
+                packet_identifier_msb: message.packet_identifier_msb,
+                packet_identifier_lsb: message.packet_identifier_lsb,
+            };
+
+            let puback_ref = &puback;
+
+            puback_ref.write_to(&mut server_session.tcp_stream.borrow()).expect("TODO: panic message");
         }
         Continue(true)
     });
